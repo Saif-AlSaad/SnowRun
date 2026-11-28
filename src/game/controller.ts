@@ -1,5 +1,5 @@
 import { useGameStore } from './store';
-import { resetRuntime, runtime } from './runtime';
+import { clearInput, resetRuntime, runtime } from './runtime';
 import { audio } from './audio';
 
 /* Glue between the simulation, the UI store and the audio engine. */
@@ -20,6 +20,7 @@ export const controller = {
   pause() {
     const s = useGameStore.getState();
     if (s.status !== 'playing') return;
+    clearInput();
     s.pauseGame();
     audio.suspend();
   },

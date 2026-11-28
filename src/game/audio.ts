@@ -29,6 +29,7 @@ class AudioEngine {
   private nextT = 0;
   private chord = 0;
   private nBuf: AudioBuffer | null = null;
+  private musicOscs = new Set<OscillatorNode>();
 
   ensure() {
     if (!this.ctx) {
@@ -213,6 +214,15 @@ class AudioEngine {
       window.clearInterval(this.seqTimer);
       this.seqTimer = null;
     }
+    for (const osc of this.musicOscs) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.musicOscs.clear();
   }
 
   private tick() {
@@ -265,6 +275,8 @@ class AudioEngine {
     o.connect(f);
     f.connect(gn);
     gn.connect(this.musicBus);
+    this.musicOscs.add(o);
+    o.onended = () => this.musicOscs.delete(o);
     o.start(t);
     o.stop(t + dur + 0.6);
   }
@@ -283,6 +295,8 @@ class AudioEngine {
       o.connect(gn);
       gn.connect(this.musicBus!);
       if (this.delaySend) gn.connect(this.delaySend);
+      this.musicOscs.add(o);
+      o.onended = () => this.musicOscs.delete(o);
       o.start(t);
       o.stop(t + d + 0.05);
     };

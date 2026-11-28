@@ -26,8 +26,10 @@ function CameraRig() {
     const t = state.clock.elapsedTime;
 
     runtime.shake = Math.max(0, runtime.shake - dt * 1.9);
-    const sx = (Math.random() - 0.5) * runtime.shake * 0.55;
-    const sy = (Math.random() - 0.5) * runtime.shake * 0.4;
+    const dangerRumble = status === 'playing' && runtime.gap < 20 ? (1 - runtime.gap / 20) * 0.22 : 0;
+    const shakeAmt = Math.max(runtime.shake, dangerRumble);
+    const sx = (Math.random() - 0.5) * shakeAmt * 0.55;
+    const sy = (Math.random() - 0.5) * shakeAmt * 0.4;
 
     smoothY.current = THREE.MathUtils.damp(smoothY.current, runtime.groundY, 3.5, dt);
     const gy = smoothY.current;

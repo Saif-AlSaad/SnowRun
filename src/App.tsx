@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Scene } from './components/Scene';
 import { FxOverlays, Hud } from './ui/Hud';
 import { Menus } from './ui/Menus';
-import { runtime } from './game/runtime';
+import { runtime, clearInput } from './game/runtime';
 import { useGameStore } from './game/store';
 import { controller } from './game/controller';
 import { audio } from './game/audio';
@@ -66,17 +66,28 @@ export default function App() {
       }
     };
     const vis = () => {
-      if (document.hidden && useGameStore.getState().status === 'playing') controller.pause();
+      if (document.hidden) {
+        drag.current = null;
+        clearInput();
+        if (useGameStore.getState().status === 'playing') controller.pause();
+      }
+    };
+    const blur = () => {
+      drag.current = null;
+      clearInput();
+      if (useGameStore.getState().status === 'playing') controller.pause();
     };
     const unlock = () => audio.ensure();
 
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', vis);
       window.removeEventListener('pointerdown', unlock);
     };
@@ -95,6 +106,11 @@ export default function App() {
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d || d.id !== e.pointerId) return;
+        if (!isPlaying()) {
+          drag.current = null;
+          clearInput();
+          return;
+        }
         if (Math.abs(e.clientX - d.x0) > 8) d.moved = true;
         runtime.input.targetX = Math.max(
           -17,

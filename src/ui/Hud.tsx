@@ -13,12 +13,16 @@ export function FxOverlays() {
 
   useEffect(() => {
     let id = 0;
+    let whiteAmt = 0;
     const loop = () => {
-      const frostAmt = Math.min(Math.max((26 - runtime.gap) / 26, 0), 1);
-      const buried = runtime.buriedT >= 0 ? Math.min(runtime.buriedT / 1.15, 1) * 0.92 : 0;
+      const status = useGameStore.getState().status;
+      const inRun = status === 'playing' || status === 'paused';
+      const frostAmt = inRun ? Math.min(Math.max((26 - runtime.gap) / 26, 0), 1) : 0;
+      const targetWhite = status === 'playing' && runtime.buriedT >= 0 ? Math.min(runtime.buriedT / 1.15, 1) * 0.92 : 0;
+      whiteAmt += (targetWhite - whiteAmt) * (targetWhite > whiteAmt ? 0.25 : 0.08);
       if (flash.current) flash.current.style.opacity = (runtime.crashFlash * 0.75).toFixed(3);
-      if (frost.current) frost.current.style.opacity = (frostAmt * (buried > 0 ? 0.4 : 1)).toFixed(3);
-      if (white.current) white.current.style.opacity = buried.toFixed(3);
+      if (frost.current) frost.current.style.opacity = (frostAmt * (whiteAmt > 0.05 ? 0.4 : 1)).toFixed(3);
+      if (white.current) white.current.style.opacity = whiteAmt.toFixed(3);
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
@@ -60,13 +64,16 @@ export function Hud() {
   const [gap, setGap] = useState(62);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
+    if (status !== 'playing' && status !== 'paused') return;
+    const sync = () => {
       setKmh(Math.round(runtime.speed * 3.6));
       setDist(Math.floor(runtime.distance));
       setGap(runtime.gap);
-    }, 100);
+    };
+    sync();
+    const id = window.setInterval(sync, 100);
     return () => window.clearInterval(id);
-  }, []);
+  }, [status]);
 
   if (status !== 'playing' && status !== 'paused') return null;
 

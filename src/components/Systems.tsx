@@ -14,10 +14,8 @@ import { controller } from '../game/controller';
 
 type Store = ReturnType<typeof useGameStore.getState>;
 
-let lastNearMsg = -10;
-
 function wipeout(st: Store) {
-  if (runtime.invincible > 0 || runtime.tumble > 0 || !runtime.alive) return;
+  if (runtime.invincible > 0 || runtime.tumble > 0 || !runtime.alive || runtime.buriedT >= 0) return;
   runtime.tumble = 1.3;
   runtime.invincible = 2.6;
   runtime.crashFlash = 1;
@@ -41,8 +39,8 @@ function wipeout(st: Store) {
 function nearMiss(st: Store) {
   runtime.scoreFloat += 25;
   audio.nearTick();
-  if (runtime.time - lastNearMsg > 3) {
-    lastNearMsg = runtime.time;
+  if (runtime.time - runtime.lastNearMsg > 3) {
+    runtime.lastNearMsg = runtime.time;
     st.pushMsg('NEAR MISS +25', 'info');
   }
 }
@@ -98,7 +96,8 @@ export function Systems() {
     /* ---------- player ---------- */
     const gy = terrainH(runtime.playerX, runtime.distance);
     runtime.groundY = gy;
-    const control = playing && runtime.alive && runtime.tumble <= 0;
+    const active = playing && runtime.alive && runtime.buriedT < 0;
+    const control = active && runtime.tumble <= 0;
 
     if (control) {
       const iv = (runtime.input.right ? 1 : 0) - (runtime.input.left ? 1 : 0);
@@ -119,7 +118,7 @@ export function Systems() {
     }
     runtime.playerX = THREE.MathUtils.clamp(runtime.playerX + runtime.velX * dt, -17, 17);
 
-    if (playing && runtime.alive) {
+    if (active) {
       // jumping
       if (runtime.jumpQueued) {
         runtime.jumpQueued = false;
@@ -186,100 +185,120 @@ export function Systems() {
       runtime.invincible = Math.max(0, runtime.invincible - dt);
       runtime.scoreFloat += runtime.speed * dt * 2;
     } else if (runtime.alive) {
-      // scenic drift on menus
+      // scenic drift on menus (and settling while buried)
+      runtime.jumpQueued = false;
       runtime.playerY = THREE.MathUtils.damp(runtime.playerY, gy, 8, dt);
     }
 
-    /* ---------- props & gates ---------- */
-    if (playing && runtime.alive) {
-      const zPad = 1.3 + runtime.speed * dt * 0.5;
-      const height = runtime.playerY - gy;
+    /* ---------- props & gates (always recycle so menu/gameover stay populated) ---------- */
+    const zPad = 1.3 + runtime.speed * dt * 0.5;
+    const height = runtime.playerY - gy;
 
-      for (const p of runtime.props) {
-        const ds = p.s - runtime.distance;
-        if (ds < -16) {
-          recycleProp(p, runtime.distance);
-          continue;
+    for (const p of runtime.props) {
+      const ds = p.s - runtime.distance;
+      if (ds < -16) {
+        recycleProp(p, runtime.distance);
+        continue;
+      }
+      if (!active) continue;
+
+      if (p.kind === 'ramp') {
+        if (
+          !p.scored &&
+          height < 0.65 &&
+          runtime.velY <= 3 &&
+          control &&
+          ds > -1.3 &&
+          ds < 2.0 &&
+          Math.abs(runtime.playerX - p.x) < 2.5 * p.scale
+        ) {
+          p.scored = true;
+          runtime.velY = 10.5 + runtime.speed * 0.22;
+          runtime.grounded = false;
+          audio.jumpWhoosh();
+          pool.burst({
+            x: runtime.playerX,
+            y: runtime.playerY + 0.2,
+            z: 0,
+            count: 16,
+            colors: ['#ffffff', '#e3eefb'],
+            speed: 6,
+            up: 1,
+            gravity: 12,
+            life: 0.7,
+          });
         }
+        continue;
+      }
 
-        if (p.kind === 'ramp') {
-          if (!p.scored && runtime.grounded && control && Math.abs(ds) < 1.5 && Math.abs(runtime.playerX - p.x) < 2.4) {
-            p.scored = true;
-            runtime.velY = 10.5 + runtime.speed * 0.22;
-            runtime.grounded = false;
-            audio.jumpWhoosh();
-            pool.burst({
-              x: runtime.playerX,
-              y: runtime.playerY + 0.2,
-              z: 0,
-              count: 16,
-              colors: ['#ffffff', '#e3eefb'],
-              speed: 6,
-              up: 1,
-              gravity: 12,
-              life: 0.7,
-            });
-          }
-          continue;
-        }
-
-        // collision + crossing checks
-        if (Math.abs(ds) < zPad && runtime.tumble <= 0) {
+      // collision + crossing checks
+      if (runtime.tumble <= 0) {
+        if (p.kind === 'log') {
+          const dxW = runtime.playerX - p.x;
+          const c = Math.cos(-p.rot);
+          const s = Math.sin(-p.rot);
+          const lx = dxW * c - ds * s;
+          const lz = dxW * s + ds * c;
+          if (Math.abs(lx) < 3.45 && Math.abs(lz) < zPad * 0.75 && height < 0.75) wipeout(st);
+        } else if (Math.abs(ds) < zPad) {
           const dx = Math.abs(runtime.playerX - p.x);
           if (p.kind === 'tree') {
             if (dx < 0.62 * p.scale) wipeout(st);
           } else if (p.kind === 'rock') {
             if (dx < 0.95 * p.scale && height < 1.05 * p.scale) wipeout(st);
-          } else if (p.kind === 'log') {
-            if (dx < 3.4 && height < 0.75) wipeout(st);
-          }
-        }
-
-        if (!p.scored && ds < -1.5) {
-          p.scored = true;
-          const dx = Math.abs(runtime.playerX - p.x);
-          if (p.kind === 'tree') {
-            const r = 0.62 * p.scale;
-            if (dx > r && dx < r + 1.05 && runtime.tumble <= 0) nearMiss(st);
-          } else if (p.kind === 'rock') {
-            const r = 0.95 * p.scale;
-            if (dx > r && dx < r + 1.0 && height < 2 && runtime.tumble <= 0) nearMiss(st);
-          } else if (p.kind === 'log') {
-            if (dx < 3.4 && height >= 0.75) {
-              runtime.scoreFloat += 40;
-              st.pushMsg('CLEAN HOP +40', 'info');
-              audio.nearTick();
-            }
           }
         }
       }
 
-      for (const g of runtime.gatesArr) {
-        const ds = g.s - runtime.distance;
-        if (ds < -25) {
-          recycleGate(g, runtime.distance);
-          continue;
-        }
-        if (!g.scored && ds < 0) {
-          g.scored = true;
-          if (Math.abs(runtime.playerX - g.x) < 2.3) {
-            runtime.scoreFloat += 100;
-            runtime.gates++;
-            st.setGates(runtime.gates);
-            audio.gateChime();
-            st.pushMsg('GATE +100', 'info');
-            pool.burst({
-              x: runtime.playerX,
-              y: runtime.playerY + 1.4,
-              z: 0,
-              count: 14,
-              colors: ['#ffffff', '#dbeafe', '#bfdbfe'],
-              speed: 5,
-              up: 0.8,
-              gravity: 8,
-              life: 0.8,
-            });
+      if (!p.scored && ds < -1.5) {
+        p.scored = true;
+        const dx = Math.abs(runtime.playerX - p.x);
+        if (p.kind === 'tree') {
+          const r = 0.62 * p.scale;
+          if (dx > r && dx < r + 1.05 && runtime.tumble <= 0) nearMiss(st);
+        } else if (p.kind === 'rock') {
+          const r = 0.95 * p.scale;
+          if (dx > r && dx < r + 1.0 && height < 2 && runtime.tumble <= 0) nearMiss(st);
+        } else if (p.kind === 'log') {
+          const dxW = runtime.playerX - p.x;
+          const c = Math.cos(-p.rot);
+          const s = Math.sin(-p.rot);
+          const lx = dxW * c - ds * s;
+          if (Math.abs(lx) < 3.45 && height >= 0.75) {
+            runtime.scoreFloat += 40;
+            st.pushMsg('CLEAN HOP +40', 'info');
+            audio.nearTick();
           }
+        }
+      }
+    }
+
+    for (const g of runtime.gatesArr) {
+      const ds = g.s - runtime.distance;
+      if (ds < -25) {
+        recycleGate(g, runtime.distance);
+        continue;
+      }
+      if (!active) continue;
+      if (!g.scored && ds < 0) {
+        g.scored = true;
+        if (Math.abs(runtime.playerX - g.x) < 2.3) {
+          runtime.scoreFloat += 100;
+          runtime.gates++;
+          st.setGates(runtime.gates);
+          audio.gateChime();
+          st.pushMsg('GATE +100', 'info');
+          pool.burst({
+            x: runtime.playerX,
+            y: runtime.playerY + 1.4,
+            z: 0,
+            count: 14,
+            colors: ['#ffffff', '#dbeafe', '#bfdbfe'],
+            speed: 5,
+            up: 0.8,
+            gravity: 8,
+            life: 0.8,
+          });
         }
       }
     }
