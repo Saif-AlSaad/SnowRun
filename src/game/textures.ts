@@ -51,24 +51,47 @@ export function getCloudTexture(): THREE.CanvasTexture {
   return cloud;
 }
 
-let snowNoise: THREE.DataTexture | null = null;
+let snowNoise: THREE.CanvasTexture | null = null;
 
-/** High-frequency noise used as a bump map so snow glints in the low sun. */
-export function getSnowNoiseTexture(): THREE.DataTexture {
+/** Smooth mipmapped snow grain & wind-ripple texture (no moiré shimmer). */
+export function getSnowNoiseTexture(): THREE.CanvasTexture {
   if (snowNoise) return snowNoise;
-  const size = 128;
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const v = 118 + Math.floor(Math.random() * 137);
-    data[i * 4] = v;
-    data[i * 4 + 1] = v;
-    data[i * 4 + 2] = v;
-    data[i * 4 + 3] = 255;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  // soft overlapping snow drifts and micro-grain
+  for (let i = 0; i < 650; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const rx = 4 + Math.random() * 16;
+    const ry = 2 + Math.random() * 6;
+    const v = 108 + Math.floor(Math.random() * 44);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.16)`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, (Math.random() - 0.5) * 0.25, 0, Math.PI * 2);
+    ctx.fill();
   }
-  snowNoise = new THREE.DataTexture(data, size, size);
+  // subtle crisp ice glints
+  for (let i = 0; i < 180; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    ctx.fillStyle = 'rgba(235,245,255,0.28)';
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+
+  snowNoise = new THREE.CanvasTexture(canvas);
   snowNoise.wrapS = THREE.RepeatWrapping;
   snowNoise.wrapT = THREE.RepeatWrapping;
-  snowNoise.repeat.set(160, 160);
+  // Match 170 x 64 chunk dimensions (~14m per repeat) so grain isn't stretched
+  snowNoise.repeat.set(12, 4.5);
+  snowNoise.generateMipmaps = true;
+  snowNoise.minFilter = THREE.LinearMipmapLinearFilter;
+  snowNoise.magFilter = THREE.LinearFilter;
   snowNoise.needsUpdate = true;
   return snowNoise;
 }

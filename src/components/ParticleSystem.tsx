@@ -1,32 +1,69 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { pool } from '../game/particles';
+import { runtime } from '../game/runtime';
+import { getGlowTexture } from '../game/textures';
+
+const PARTICLE_VERT = /* glsl */ `
+attribute vec3 color;
+attribute float aAlpha;
+attribute float aSize;
+varying vec3 vColor;
+varying float vAlpha;
+void main() {
+  vColor = color;
+  vAlpha = aAlpha;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_PointSize = clamp(aSize * (340.0 / max(-mvPosition.z, 1.0)), 1.0, 44.0);
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+const PARTICLE_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+varying vec3 vColor;
+varying float vAlpha;
+void main() {
+  if (vAlpha <= 0.005) discard;
+  vec4 tex = texture2D(uMap, gl_PointCoord);
+  float a = tex.a * vAlpha;
+  if (a <= 0.01) discard;
+  gl_FragColor = vec4(vColor * tex.rgb, a);
+}
+`;
 
 export function ParticleSystem() {
   const geo = useRef<THREE.BufferGeometry>(null!);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: getGlowTexture() } },
+        vertexShader: PARTICLE_VERT,
+        fragmentShader: PARTICLE_FRAG,
+        transparent: true,
+        depthWrite: false,
+      }),
+    [],
+  );
 
   useFrame((_, dt) => {
-    pool.update(Math.min(dt, 0.05));
+    pool.update(Math.min(dt, 0.05), runtime.speed);
     const g = geo.current;
     (g.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     (g.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
+    (g.getAttribute('aAlpha') as THREE.BufferAttribute).needsUpdate = true;
+    (g.getAttribute('aSize') as THREE.BufferAttribute).needsUpdate = true;
   });
 
   return (
-    <points frustumCulled={false}>
+    <points frustumCulled={false} material={mat}>
       <bufferGeometry ref={geo}>
         <bufferAttribute attach="attributes-position" args={[pool.positions, 3]} />
         <bufferAttribute attach="attributes-color" args={[pool.colors, 3]} />
+        <bufferAttribute attach="attributes-aAlpha" args={[pool.alphas, 1]} />
+        <bufferAttribute attach="attributes-aSize" args={[pool.sizes, 1]} />
       </bufferGeometry>
-      <pointsMaterial
-        size={0.22}
-        vertexColors
-        transparent
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        sizeAttenuation
-      />
     </points>
   );
 }

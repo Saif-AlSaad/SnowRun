@@ -26,11 +26,13 @@ export interface BurstOpts {
 class ParticlePool {
   positions = new Float32Array(MAX * 3);
   colors = new Float32Array(MAX * 3);
+  alphas = new Float32Array(MAX);
+  sizes = new Float32Array(MAX);
   private vel = new Float32Array(MAX * 3);
-  private base = new Float32Array(MAX * 3);
   private life = new Float32Array(MAX);
   private ttl = new Float32Array(MAX);
   private grav = new Float32Array(MAX);
+  private advect = new Uint8Array(MAX);
   private cursor = 0;
 
   constructor() {
@@ -47,6 +49,8 @@ class ParticlePool {
     color: number | string,
     ttl: number,
     gravity: number,
+    size: number,
+    worldAdvect: boolean,
   ) {
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % MAX;
@@ -58,12 +62,15 @@ class ParticlePool {
     this.vel[i3 + 1] = vy;
     this.vel[i3 + 2] = vz;
     tmpColor.set(color as THREE.ColorRepresentation);
-    this.base[i3] = tmpColor.r;
-    this.base[i3 + 1] = tmpColor.g;
-    this.base[i3 + 2] = tmpColor.b;
+    this.colors[i3] = tmpColor.r;
+    this.colors[i3 + 1] = tmpColor.g;
+    this.colors[i3 + 2] = tmpColor.b;
+    this.alphas[i] = 1;
+    this.sizes[i] = size;
     this.life[i] = ttl;
     this.ttl[i] = ttl;
     this.grav[i] = gravity;
+    this.advect[i] = worldAdvect ? 1 : 0;
   }
 
   burst(o: BurstOpts) {
@@ -84,6 +91,8 @@ class ParticlePool {
         o.colors[n % o.colors.length],
         life * (0.55 + Math.random() * 0.7),
         o.gravity ?? 18,
+        0.42 + Math.random() * 0.45,
+        true,
       );
     }
   }
@@ -94,49 +103,48 @@ class ParticlePool {
       y + (Math.random() - 0.5) * 0.14,
       z,
       (Math.random() - 0.5) * spread * 2.4,
-      (Math.random() - 0.5) * spread * 1.6,
-      spd,
+      0.5 + Math.random() * spread * 1.4,
+      spd * 0.1,
       color,
-      0.32 + Math.random() * 0.18,
-      0,
+      0.34 + Math.random() * 0.2,
+      2.5,
+      0.38 + Math.random() * 0.32,
+      true,
     );
   }
 
   streak(speed: number) {
     this.emit(
-      (Math.random() - 0.5) * 22,
-      0.4 + Math.random() * 6,
-      -46,
+      (Math.random() - 0.5) * 24,
+      0.8 + Math.random() * 6,
+      -42,
       0,
       0,
-      speed,
-      Math.random() < 0.5 ? '#7dd3fc' : '#f0abfc',
-      0.5,
+      speed * 1.35,
+      Math.random() < 0.5 ? '#e0f2fe' : '#fef3c7',
+      0.45,
       0,
+      0.24,
+      false,
     );
   }
 
-  update(dt: number) {
+  update(dt: number, worldSpeed = 0) {
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) continue;
       const i3 = i * 3;
       this.life[i] -= dt;
       if (this.life[i] <= 0) {
         this.positions[i3 + 1] = -9999;
-        this.colors[i3] = 0;
-        this.colors[i3 + 1] = 0;
-        this.colors[i3 + 2] = 0;
+        this.alphas[i] = 0;
         continue;
       }
       this.vel[i3 + 1] -= this.grav[i] * dt;
       this.positions[i3] += this.vel[i3] * dt;
       this.positions[i3 + 1] += this.vel[i3 + 1] * dt;
-      this.positions[i3 + 2] += this.vel[i3 + 2] * dt;
+      this.positions[i3 + 2] += (this.vel[i3 + 2] + (this.advect[i] ? worldSpeed : 0)) * dt;
       const k = this.life[i] / this.ttl[i];
-      const f = k * k;
-      this.colors[i3] = this.base[i3] * f;
-      this.colors[i3 + 1] = this.base[i3 + 1] * f;
-      this.colors[i3 + 2] = this.base[i3 + 2] * f;
+      this.alphas[i] = k * k * 0.85;
     }
   }
 }

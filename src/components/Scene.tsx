@@ -10,6 +10,7 @@ import { Props } from './Props';
 import { Rider } from './Rider';
 import { Avalanche } from './Avalanche';
 import { ParticleSystem } from './ParticleSystem';
+import { SkiTracks } from './SkiTracks';
 import { Systems } from './Systems';
 
 /* Cinematic camera: floats on a smoothed terrain height so bumps feel
@@ -122,6 +123,7 @@ export function Scene() {
         <CameraRig />
         <Sky />
         <Terrain />
+        <SkiTracks />
         <Props />
         <Rider />
         <Avalanche />

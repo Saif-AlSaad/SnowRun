@@ -2,13 +2,16 @@ import { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { runtime } from '../game/runtime';
+import { terrainH } from '../game/noise';
 
 /* The skier: primitive-built (vermilion jacket, white helmet, twin skis),
-   leans into carves, pumps over bumps, rag-doll spins through wipeouts. */
+   aligns with terrain slope, leans into carves, compresses on landings,
+   and rag-doll spins through wipeouts. */
 export function Rider() {
   const wrap = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
-  const sm = useRef({ roll: 0, pitch: 0, yaw: 0, py: 0 });
+  const upper = useRef<THREE.Group>(null!);
+  const sm = useRef({ roll: 0, pitch: 0, yaw: 0, py: 0, crouch: 0, wasGrounded: true });
   const spin = useRef({ a: 0, on: false });
 
   useFrame((_, rawDt) => {
@@ -17,11 +20,20 @@ export function Rider() {
     wrap.current.position.set(r.playerX, r.playerY + 0.04, 0);
 
     const b = body.current;
+    const s = sm.current;
+    if (s.wasGrounded && !r.grounded) {
+      s.crouch = -0.06;
+    } else if (!s.wasGrounded && r.grounded) {
+      s.crouch = 0.14;
+    }
+    s.wasGrounded = r.grounded;
+
     if (r.tumble > 0) {
       spin.current.on = true;
       spin.current.a += dt * 9;
       b.rotation.set(spin.current.a, spin.current.a * 0.55, spin.current.a * 0.3);
       b.position.y = 0.35 + Math.abs(Math.sin(spin.current.a * 0.5)) * 0.2;
+      upper.current.position.y = 0.72;
     } else if (spin.current.on) {
       const target = Math.ceil(spin.current.a / (Math.PI * 2)) * Math.PI * 2;
       spin.current.a = Math.min(spin.current.a + dt * 11, target);
@@ -33,22 +45,29 @@ export function Rider() {
         b.rotation.set(0, 0, 0);
       }
     } else {
-      const s = sm.current;
       const k = 1 - Math.exp(-10 * dt);
-      s.roll += (THREE.MathUtils.clamp(-r.velX * 0.032, -0.62, 0.62) - s.roll) * k;
+      const slopePitch = r.grounded
+        ? Math.atan2(terrainH(r.playerX, r.distance - 1.2) - terrainH(r.playerX, r.distance + 1.2), 2.4)
+        : 0;
+      s.roll += (THREE.MathUtils.clamp(-r.velX * 0.035, -0.65, 0.65) - s.roll) * k;
       const targetPitch = r.grounded
-        ? 0.34 + Math.min(Math.abs(r.velX) * 0.006, 0.12)
-        : THREE.MathUtils.clamp(0.28 - r.velY * 0.014, -0.18, 0.62);
+        ? THREE.MathUtils.clamp(slopePitch * 0.75 + 0.12 + Math.min(Math.abs(r.velX) * 0.005, 0.1), -0.35, 0.55)
+        : THREE.MathUtils.clamp(0.18 - r.velY * 0.016, -0.25, 0.55);
       s.pitch += (targetPitch - s.pitch) * k;
-      s.yaw += (-r.velX * 0.014 - s.yaw) * k;
+      s.yaw += (-r.velX * 0.016 - s.yaw) * k;
       b.rotation.set(s.pitch, s.yaw, s.roll);
-      const pump = r.grounded ? Math.sin(r.time * 7.5) * Math.min(r.speed / 34, 1) * 0.05 : 0.08;
+
+      s.crouch = THREE.MathUtils.damp(s.crouch, 0, 8, dt);
+      const carveCompress = Math.min(Math.abs(r.velX) * 0.005, 0.07);
+      upper.current.position.y = 0.72 - s.crouch - carveCompress;
+
+      const pump = r.grounded ? Math.sin(r.time * 7.5) * Math.min(r.speed / 34, 1) * 0.04 : 0.06;
       s.py += (pump - s.py) * k;
       b.position.y = s.py;
     }
 
     const flicker = r.invincible > 0 && r.tumble <= 0;
-    b.visible = r.alive && r.buriedT < 0.55 && (!flicker || Math.floor(r.time * 14) % 2 === 0);
+    b.visible = r.alive && r.buriedT < 0.55 && (!flicker || Math.sin(r.time * 28) > -0.35);
   });
 
   const shadowed = { castShadow: true } as const;
@@ -86,24 +105,24 @@ export function Rider() {
             </mesh>
           </group>
         ))}
-        {/* torso leaning forward */}
-        <group position={[0, 0.72, 0.02]} rotation-x={0.5}>
+        {/* torso leaning forward + attached hands & poles */}
+        <group ref={upper} position={[0, 0.72, 0.02]} rotation-x={0.52}>
           <mesh position={[0, 0.22, 0]} {...shadowed}>
             <capsuleGeometry args={[0.17, 0.34, 6, 12]} />
             <meshStandardMaterial color="#d9481f" roughness={0.7} />
           </mesh>
-          {/* arms trailing back */}
+          {/* arms + poles anchored to hands */}
           {[-1, 1].map((sd) => (
-            <mesh
-              key={`arm${sd}`}
-              position={[sd * 0.27, 0.24, 0.05]}
-              rotation-z={sd * 1.05}
-              rotation-x={-0.55}
-              {...shadowed}
-            >
-              <capsuleGeometry args={[0.045, 0.4, 4, 8]} />
-              <meshStandardMaterial color="#b93c1a" roughness={0.7} />
-            </mesh>
+            <group key={`arm${sd}`} position={[sd * 0.27, 0.24, 0.05]}>
+              <mesh rotation-z={sd * 1.05} rotation-x={-0.55} {...shadowed}>
+                <capsuleGeometry args={[0.045, 0.4, 4, 8]} />
+                <meshStandardMaterial color="#b93c1a" roughness={0.7} />
+              </mesh>
+              <mesh position={[sd * 0.17, -0.06, 0.42]} rotation-x={0.72}>
+                <cylinderGeometry args={[0.012, 0.012, 1.0, 6]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.5} />
+              </mesh>
+            </group>
           ))}
           {/* head + helmet + goggles */}
           <mesh position={[0, 0.58, -0.14]} {...shadowed}>
@@ -119,13 +138,6 @@ export function Rider() {
             <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.5} roughness={0.3} />
           </mesh>
         </group>
-        {/* poles */}
-        {[-1, 1].map((sd) => (
-          <mesh key={`pole${sd}`} position={[sd * 0.42, 0.42, 0.4]} rotation-x={1.15}>
-            <cylinderGeometry args={[0.012, 0.012, 0.95, 6]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.5} />
-          </mesh>
-        ))}
       </group>
     </group>
   );

@@ -324,6 +324,9 @@ export function Systems() {
           });
         }
       }
+      if (runtime.speed > 25 && Math.random() < dt * (runtime.speed - 22) * 1.4) {
+        pool.streak(runtime.speed);
+      }
     }
 
     audio.setWind(runtime.speed / 34);

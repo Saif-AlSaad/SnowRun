@@ -35,41 +35,101 @@ function part(geo: THREE.BufferGeometry, hex: string, m?: THREE.Matrix4): THREE.
   return g;
 }
 
-function buildTree(): THREE.BufferGeometry {
+function buildTree0(): THREE.BufferGeometry {
   return mergeGeometries([
-    part(new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6), '#4a3728', mat4(0, 0.7, 0)),
-    part(new THREE.ConeGeometry(1.55, 2.4, 7), '#265238', mat4(0, 2.2, 0)),
-    part(new THREE.ConeGeometry(1.15, 2.0, 7), '#2d6043', mat4(0, 3.35, 0)),
-    part(new THREE.ConeGeometry(0.72, 1.7, 7), '#356d4c', mat4(0, 4.35, 0)),
-    part(new THREE.ConeGeometry(0.36, 0.62, 7), '#f4f8fc', mat4(0, 5.05, 0)),
+    part(new THREE.CylinderGeometry(0.14, 0.24, 1.5, 7), '#4a3728', mat4(0, 0.75, 0)),
+    part(new THREE.ConeGeometry(1.6, 2.3, 8), '#234c34', mat4(0, 2.2, 0)),
+    part(new THREE.ConeGeometry(1.22, 2.0, 8), '#2a5a3e', mat4(0, 3.35, 0)),
+    part(new THREE.ConeGeometry(0.8, 1.75, 8), '#326848', mat4(0, 4.4, 0)),
+    part(new THREE.ConeGeometry(0.45, 0.78, 8), '#f1f6fc', mat4(0, 5.12, 0)),
   ])!;
 }
 
-function buildRock(): THREE.BufferGeometry {
+function buildTree1(): THREE.BufferGeometry {
   return mergeGeometries([
-    part(new THREE.DodecahedronGeometry(1, 0), '#7b828c', mat4(0, 0.55, 0, 0, 0, 0, 1, 0.72, 0.9)),
-    part(new THREE.SphereGeometry(0.75, 8, 5), '#f2f7fc', mat4(0, 1.02, 0, 0, 0, 0, 1, 0.35, 0.9)),
+    part(new THREE.CylinderGeometry(0.12, 0.2, 1.7, 7), '#463325', mat4(0, 0.85, 0)),
+    part(new THREE.ConeGeometry(1.25, 2.5, 7), '#1e422e', mat4(0, 2.4, 0)),
+    part(new THREE.ConeGeometry(0.95, 2.2, 7), '#254f37', mat4(0, 3.7, 0)),
+    part(new THREE.ConeGeometry(0.62, 1.9, 7), '#2c5c40', mat4(0, 4.9, 0)),
+    part(new THREE.ConeGeometry(0.36, 0.9, 7), '#eef5fc', mat4(0, 5.7, 0)),
+  ])!;
+}
+
+function buildTree2(): THREE.BufferGeometry {
+  return mergeGeometries([
+    part(new THREE.CylinderGeometry(0.15, 0.26, 1.3, 7), '#4e3929', mat4(0, 0.65, 0)),
+    part(new THREE.ConeGeometry(1.85, 2.0, 8), '#265339', mat4(0, 2.0, 0)),
+    part(new THREE.ConeGeometry(1.4, 1.8, 8), '#eef5fc', mat4(0, 2.35, 0, 0, 0.3, 0)),
+    part(new THREE.ConeGeometry(1.15, 1.7, 8), '#2e6043', mat4(0, 3.25, 0)),
+    part(new THREE.ConeGeometry(0.62, 1.2, 8), '#f4f8fc', mat4(0, 4.1, 0)),
+  ])!;
+}
+
+function buildRock0(): THREE.BufferGeometry {
+  return mergeGeometries([
+    part(new THREE.DodecahedronGeometry(1.05, 0), '#6e7682', mat4(0, 0.5, 0, 0.15, 0.2, 0, 1.1, 0.72, 0.95)),
+    part(new THREE.DodecahedronGeometry(0.7, 0), '#828b97', mat4(0.45, 0.38, 0.25, 0.3, 0.8, 0.1, 0.9, 0.65, 0.85)),
+    part(new THREE.DodecahedronGeometry(0.68, 0), '#f1f6fc', mat4(-0.05, 0.96, 0.05, 0, 0.4, 0, 1.1, 0.26, 0.9)),
+  ])!;
+}
+
+function buildRock1(): THREE.BufferGeometry {
+  return mergeGeometries([
+    part(new THREE.OctahedronGeometry(1.08, 1), '#676f7c', mat4(0, 0.56, 0, 0.1, 0.5, 0.12, 1.05, 0.82, 0.9)),
+    part(new THREE.DodecahedronGeometry(0.62, 0), '#eef4fb', mat4(0, 1.1, -0.05, 0.1, 0.2, 0, 1.0, 0.22, 0.8)),
   ])!;
 }
 
 function buildLog(): THREE.BufferGeometry {
   return mergeGeometries([
-    part(new THREE.CylinderGeometry(0.34, 0.36, 7, 9), '#5d432c', mat4(0, 0.34, 0, 0, 0, Math.PI / 2)),
-    part(new THREE.BoxGeometry(7.0, 0.09, 0.55), '#eef4fb', mat4(0, 0.64, 0)),
+    part(new THREE.CylinderGeometry(0.32, 0.37, 7, 10), '#5b4029', mat4(0, 0.32, 0, 0, 0, Math.PI / 2)),
+    part(new THREE.CylinderGeometry(0.1, 0.16, 0.75, 6), '#4b3421', mat4(-1.8, 0.55, 0.15, 0.3, 0, 0.5)),
+    part(new THREE.CylinderGeometry(0.24, 0.28, 6.4, 8), '#eef4fb', mat4(0, 0.54, 0, 0, 0, Math.PI / 2, 0.55, 1, 0.9)),
   ])!;
 }
 
 function buildRamp(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-2.7, 0);
+  shape.quadraticCurveTo(0.2, 0.18, 2.4, 1.38);
+  shape.lineTo(2.4, 0);
+  shape.closePath();
+
+  const wedge = new THREE.ExtrudeGeometry(shape, {
+    depth: 4.8,
+    bevelEnabled: true,
+    bevelThickness: 0.14,
+    bevelSize: 0.14,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  // Extrude runs along +Z; rotate -90° around Y so profile X maps to -Z (downhill takeoff)
+  wedge.rotateY(Math.PI / 2);
+  wedge.translate(-2.4, -0.08, 0);
+
+  const lip = new THREE.BoxGeometry(4.75, 0.1, 0.28);
   return mergeGeometries([
-    part(new THREE.SphereGeometry(1, 18, 12), '#f7fbfe', mat4(0, -0.25, 0, 0, 0, 0, 3.0, 1.2, 4.8)),
+    part(wedge, '#f4f9ff'),
+    part(lip, '#38bdf8', mat4(0, 1.32, -2.35, -0.35, 0, 0)),
   ])!;
 }
 
 function buildGatePosts(): THREE.BufferGeometry {
   return mergeGeometries([
-    part(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), '#dc2626', mat4(-2.2, 1.2, 0)),
-    part(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), '#2563eb', mat4(2.2, 1.2, 0)),
+    part(new THREE.CylinderGeometry(0.055, 0.065, 2.5, 8), '#dc2626', mat4(-2.2, 1.25, 0)),
+    part(new THREE.CylinderGeometry(0.055, 0.065, 2.5, 8), '#2563eb', mat4(2.2, 1.25, 0)),
+    part(new THREE.SphereGeometry(0.08, 8, 6), '#ffffff', mat4(-2.2, 2.52, 0)),
+    part(new THREE.SphereGeometry(0.08, 8, 6), '#ffffff', mat4(2.2, 2.52, 0)),
   ])!;
+}
+
+function buildPennant(dir: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.28);
+  s.lineTo(dir * 0.95, 0.04);
+  s.lineTo(0, -0.28);
+  s.closePath();
+  return new THREE.ShapeGeometry(s);
 }
 
 /* ------------------------------ renderers -------------------------------- */
@@ -110,34 +170,36 @@ function GateMesh({ g }: { g: Gate }) {
   return (
     <group ref={ref}>
       <mesh geometry={gateGeo} material={propMaterial} castShadow />
-      <mesh ref={fl} position={[-1.7, 2.0, 0]}>
-        <planeGeometry args={[1.0, 0.55]} />
-        <meshStandardMaterial color="#dc2626" side={THREE.DoubleSide} roughness={0.9} />
+      <mesh ref={fl} geometry={pennantL} position={[-2.2, 2.08, 0]}>
+        <meshStandardMaterial color="#dc2626" side={THREE.DoubleSide} roughness={0.85} />
       </mesh>
-      <mesh ref={fr} position={[1.7, 2.0, 0]}>
-        <planeGeometry args={[1.0, 0.55]} />
-        <meshStandardMaterial color="#2563eb" side={THREE.DoubleSide} roughness={0.9} />
+      <mesh ref={fr} geometry={pennantR} position={[2.2, 2.08, 0]}>
+        <meshStandardMaterial color="#2563eb" side={THREE.DoubleSide} roughness={0.85} />
       </mesh>
     </group>
   );
 }
 
-let treeGeo: THREE.BufferGeometry;
-let rockGeo: THREE.BufferGeometry;
+let treeGeos: THREE.BufferGeometry[];
+let rockGeos: THREE.BufferGeometry[];
 let logGeo: THREE.BufferGeometry;
 let rampGeo: THREE.BufferGeometry;
 let gateGeo: THREE.BufferGeometry;
+let pennantL: THREE.BufferGeometry;
+let pennantR: THREE.BufferGeometry;
 
 export function Props() {
   const [, force] = useReducer((x: number) => x + 1, 0);
   const lastV = useRef(-1);
 
   const built = useMemo(() => {
-    treeGeo = buildTree();
-    rockGeo = buildRock();
+    treeGeos = [buildTree0(), buildTree1(), buildTree2()];
+    rockGeos = [buildRock0(), buildRock1()];
     logGeo = buildLog();
     rampGeo = buildRamp();
     gateGeo = buildGatePosts();
+    pennantL = buildPennant(1);
+    pennantR = buildPennant(-1);
     return true;
   }, []);
   void built;
@@ -149,14 +211,17 @@ export function Props() {
     }
   });
 
+  const pickGeo = (p: Prop) => {
+    if (p.kind === 'tree') return treeGeos[p.id % treeGeos.length];
+    if (p.kind === 'rock') return rockGeos[p.id % rockGeos.length];
+    if (p.kind === 'log') return logGeo;
+    return rampGeo;
+  };
+
   return (
     <group>
       {runtime.props.map((p) => (
-        <PropMesh
-          key={p.id}
-          p={p}
-          geo={p.kind === 'tree' ? treeGeo : p.kind === 'rock' ? rockGeo : p.kind === 'log' ? logGeo : rampGeo}
-        />
+        <PropMesh key={p.id} p={p} geo={pickGeo(p)} />
       ))}
       {runtime.gatesArr.map((g) => (
         <GateMesh key={g.id} g={g} />

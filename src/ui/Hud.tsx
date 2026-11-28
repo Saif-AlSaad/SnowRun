@@ -31,7 +31,6 @@ export function FxOverlays() {
 
   return (
     <>
-      <div className="screen-vignette" />
       <div ref={frost} className="frost-edges" />
       <div ref={flash} className="slide-flash" />
       <div ref={white} className="whiteout" />

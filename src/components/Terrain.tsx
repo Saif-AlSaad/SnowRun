@@ -10,18 +10,20 @@ import { getSnowNoiseTexture } from '../game/textures';
 
 const W = 170;
 const L = 64;
-const SX = 84;
-const SZ = 26;
+const SX = 96;
+const SZ = 32;
 const CHUNKS = 6;
 const SPAN = L * CHUNKS;
 
 function rebuild(geo: THREE.BufferGeometry, sMid: number) {
   const pos = geo.attributes.position as THREE.BufferAttribute;
+  const norm = geo.attributes.normal as THREE.BufferAttribute;
   let col = geo.attributes.color as THREE.BufferAttribute | undefined;
   if (!col) {
     col = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
     geo.setAttribute('color', col);
   }
+  const eps = 0.9;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const zl = pos.getZ(i);
@@ -29,20 +31,30 @@ function rebuild(geo: THREE.BufferGeometry, sMid: number) {
     const h = terrainH(x, s);
     pos.setY(i, h);
 
-    // slope → exposed rock, depth → cool blue shadowing in the bowls
-    const sl = Math.abs(terrainH(x + 1.2, s) - terrainH(x - 1.2, s)) / 2.4;
-    const rock = THREE.MathUtils.clamp((sl - 0.75) / 1.4, 0, 1);
-    const dip = THREE.MathUtils.clamp((-h - 1.0) / 5, 0, 1);
-    let r = 0.958 + (0.47 - 0.958) * rock;
-    let g = 0.976 + (0.5 - 0.976) * rock;
-    let b = 1.0 + (0.55 - 1.0) * rock;
-    r *= 1 - dip * 0.09;
-    g *= 1 - dip * 0.05;
+    // Analytical continuous normals across chunk boundaries (eliminates chunk seams)
+    const hxL = terrainH(x - eps, s);
+    const hxR = terrainH(x + eps, s);
+    const hsB = terrainH(x, s - eps);
+    const hsF = terrainH(x, s + eps);
+    const dx = (hxR - hxL) / (2 * eps);
+    const dz = (hsB - hsF) / (2 * eps);
+    const invLen = 1 / Math.hypot(-dx, 1, -dz);
+    norm.setXYZ(i, -dx * invLen, invLen, -dz * invLen);
+
+    // slope -> exposed alpine granite, depth -> cool glacial blue shadowing
+    const sl = Math.hypot(dx, dz);
+    const rock = THREE.MathUtils.clamp((sl - 0.68) / 1.15, 0, 1);
+    const dip = THREE.MathUtils.clamp((-h - 0.8) / 5.5, 0, 1);
+    let r = 0.96 + (0.39 - 0.96) * rock;
+    let g = 0.978 + (0.43 - 0.978) * rock;
+    let b = 1.0 + (0.49 - 1.0) * rock;
+    r *= 1 - dip * 0.11;
+    g *= 1 - dip * 0.055;
     col.setXYZ(i, r, g, b);
   }
   pos.needsUpdate = true;
+  norm.needsUpdate = true;
   col.needsUpdate = true;
-  geo.computeVertexNormals();
   geo.computeBoundingSphere();
 }
 
@@ -74,10 +86,10 @@ export function Terrain() {
     () =>
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.6,
-        metalness: 0,
+        roughness: 0.65,
+        metalness: 0.02,
         bumpMap: getSnowNoiseTexture(),
-        bumpScale: 0.4,
+        bumpScale: 0.14,
       }),
     [],
   );
