@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -181,6 +181,17 @@ export function Props() {
     }),
     [],
   );
+
+  useLayoutEffect(() => {
+    // Initialize instanceColor buffer before first render so Three.js compiles USE_INSTANCING_COLOR
+    for (let i = 0; i < CAPS.gate; i++) {
+      flagLRef.current.setColorAt(i, COLOR_RED);
+      flagRRef.current.setColorAt(i, COLOR_BLUE);
+    }
+    if (flagLRef.current.instanceColor) flagLRef.current.instanceColor.needsUpdate = true;
+    if (flagRRef.current.instanceColor) flagRRef.current.instanceColor.needsUpdate = true;
+    flagMaterial.needsUpdate = true;
+  }, []);
 
   useFrame(() => {
     const tCounts = [0, 0, 0];

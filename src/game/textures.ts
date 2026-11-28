@@ -87,8 +87,8 @@ export function getSnowNoiseTexture(): THREE.CanvasTexture {
   snowNoise = new THREE.CanvasTexture(canvas);
   snowNoise.wrapS = THREE.RepeatWrapping;
   snowNoise.wrapT = THREE.RepeatWrapping;
-  // Match 170 x 64 chunk dimensions (~14m per repeat) so grain isn't stretched
-  snowNoise.repeat.set(12, 4.5);
+  // Match 220 x 64 chunk dimensions (~14m per repeat) so grain isn't stretched
+  snowNoise.repeat.set(16, 4.5);
   snowNoise.generateMipmaps = true;
   snowNoise.minFilter = THREE.LinearMipmapLinearFilter;
   snowNoise.magFilter = THREE.LinearFilter;

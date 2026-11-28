@@ -20,16 +20,19 @@ varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 zenith  = vec3(0.15, 0.30, 0.54);
-  vec3 mid     = vec3(0.55, 0.66, 0.83);
-  vec3 horizon = vec3(0.99, 0.78, 0.55);
-  vec3 col = mix(mid, zenith, pow(clamp(h * 1.4, 0.0, 1.0), 0.6));
-  col = mix(horizon, col, pow(clamp(h * 3.0 + 0.22, 0.0, 1.0), 0.72));
-  if (h < 0.02) col = mix(col, vec3(0.92, 0.89, 0.88), clamp((0.02 - h) * 8.0, 0.0, 1.0) * 0.7);
+  vec3 zenith  = vec3(0.14, 0.30, 0.56);
+  vec3 mid     = vec3(0.52, 0.65, 0.84);
+  vec3 horizon = vec3(0.86, 0.89, 0.94);
+  vec3 warm    = vec3(0.99, 0.78, 0.56);
+  vec3 col = mix(mid, zenith, pow(clamp(h * 1.35, 0.0, 1.0), 0.62));
+  col = mix(horizon, col, pow(clamp(h * 3.2, 0.0, 1.0), 0.75));
   float sd = max(dot(d, uSunDir), 0.0);
-  col += vec3(1.0, 0.74, 0.44) * pow(sd, 22.0) * 0.4;                 // warm ambiance
-  col += vec3(1.0, 0.85, 0.60) * pow(sd, 200.0) * 1.7;                // corona
-  col += vec3(1.0, 0.95, 0.85) * smoothstep(0.99945, 0.99975, sd) * 6.0; // disc
+  // golden glow concentrated toward the sun horizon while keeping sides blended with fog
+  col = mix(col, warm, pow(sd, 3.0) * (1.0 - smoothstep(0.0, 0.45, max(h, 0.0))) * 0.65);
+  col += vec3(1.0, 0.74, 0.44) * pow(sd, 18.0) * 0.38;
+  col += vec3(1.0, 0.88, 0.65) * pow(sd, 180.0) * 1.4;
+  col += vec3(1.0, 0.96, 0.88) * smoothstep(0.99945, 0.99975, sd) * 5.0;
+  if (h < 0.02) col = mix(col, horizon, clamp((0.02 - h) * 12.0, 0.0, 1.0));
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -90,7 +93,8 @@ function Clouds() {
             transparent
             opacity={c.o}
             depthWrite={false}
-            color="#fff5e8"
+            fog={false}
+            color="#fff1df"
           />
         </sprite>
       ))}
@@ -155,33 +159,67 @@ function Eagle() {
 /* ---------------------------- mountain horizon ---------------------------- */
 
 const PEAKS = [
-  { x: -290, z: -310, r: 95, h: 120 },
-  { x: -175, z: -295, r: 85, h: 105 },
-  { x: -75, z: -330, r: 105, h: 138 },
-  { x: 45, z: -340, r: 115, h: 146 },
-  { x: 165, z: -310, r: 95, h: 118 },
-  { x: 280, z: -300, r: 100, h: 125 },
+  { x: -310, z: -315, r: 105, h: 112, rot: 0.2 },
+  { x: -190, z: -295, r: 90, h: 98, rot: 1.1 },
+  { x: -80, z: -335, r: 115, h: 132, rot: 2.0 },
+  { x: 50, z: -345, r: 120, h: 138, rot: 0.6 },
+  { x: 175, z: -310, r: 100, h: 108, rot: 1.7 },
+  { x: 300, z: -305, r: 110, h: 118, rot: 2.6 },
 ];
+
+function buildPeakGeo(radius: number, height: number): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(radius, height, 7, 4).toNonIndexed();
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  const rock = new THREE.Color('#8094b0');
+  const snow = new THREE.Color('#eef2f8');
+  const mist = new THREE.Color('#dce3ef');
+  const c = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const yn = (y + height * 0.5) / height; // 0 at base, 1 at peak
+    // subtle craggy silhouette displacement away from tip
+    if (yn > 0.05 && yn < 0.95) {
+      const jitter = Math.sin(x * 0.09 + z * 0.07) * 6.5 * (1 - yn);
+      pos.setX(i, x + jitter);
+    }
+    const snowLine = 0.48 + Math.sin(x * 0.06 + z * 0.05) * 0.08;
+    c.copy(yn > snowLine ? snow : rock);
+    // blend base into horizon mist so peaks emerge naturally out of haze
+    const haze = Math.pow(1 - Math.min(Math.max(yn, 0), 1), 1.6) * 0.85;
+    c.lerp(mist, haze);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
 
 function MountainRange() {
   const ref = useRef<THREE.Group>(null!);
+  const geos = useMemo(() => PEAKS.map((pk) => buildPeakGeo(pk.r, pk.h)), []);
+
   useFrame(() => {
-    ref.current.position.y = runtime.groundY - 24;
+    ref.current.position.y = runtime.groundY - 26;
     ref.current.position.x = runtime.playerX * 0.12;
   });
+
   return (
     <group ref={ref}>
       {PEAKS.map((pk, i) => (
-        <group key={i} position={[pk.x, pk.h * 0.5, pk.z]} rotation-y={i * 0.7}>
-          <mesh>
-            <coneGeometry args={[pk.r, pk.h, 6]} />
-            <meshStandardMaterial color="#8fa5c2" roughness={0.95} flatShading fog={false} />
-          </mesh>
-          <mesh position={[0, pk.h * 0.25, 0]}>
-            <coneGeometry args={[pk.r * 0.52, pk.h * 0.52, 6]} />
-            <meshStandardMaterial color="#f5e9dc" roughness={0.88} flatShading fog={false} />
-          </mesh>
-        </group>
+        <mesh
+          key={i}
+          geometry={geos[i]}
+          position={[pk.x, pk.h * 0.5, pk.z]}
+          rotation-y={pk.rot}
+        >
+          <meshBasicMaterial vertexColors fog={false} />
+        </mesh>
       ))}
     </group>
   );

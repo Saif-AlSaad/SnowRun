@@ -116,10 +116,10 @@ export function Scene() {
           gl.shadowMap.type = THREE.PCFSoftShadowMap;
         }}
       >
-        <color attach="background" args={['#d8deea']} />
-        <fog attach="fog" args={['#d8deea', 52, 235]} />
+        <color attach="background" args={['#dce3ef']} />
+        <fog attach="fog" args={['#dce3ef', 58, 250]} />
 
-        <hemisphereLight args={['#cfe1ff', '#e9eef5', 0.85]} />
+        <hemisphereLight args={['#cfe1ff', '#e4ecf7', 0.95]} />
         <SunLight shadows={high} />
 
         <CameraRig />
@@ -134,9 +134,9 @@ export function Scene() {
 
         {high && (
           <EffectComposer multisampling={0}>
-            <Bloom mipmapBlur intensity={0.45} luminanceThreshold={0.76} luminanceSmoothing={0.3} radius={0.65} />
-            <BrightnessContrast brightness={0.02} contrast={0.09} />
-            <Vignette offset={0.18} darkness={0.62} />
+            <Bloom mipmapBlur intensity={0.34} luminanceThreshold={0.98} luminanceSmoothing={0.28} radius={0.6} />
+            <BrightnessContrast brightness={0.01} contrast={0.07} />
+            <Vignette offset={0.22} darkness={0.55} />
           </EffectComposer>
         )}
       </Canvas>

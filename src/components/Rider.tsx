@@ -121,7 +121,7 @@ export function Rider() {
                 <capsuleGeometry args={[0.045, 0.4, 4, 8]} />
                 <meshStandardMaterial color="#b93c1a" roughness={0.7} />
               </mesh>
-              <mesh position={[sd * 0.17, -0.06, 0.42]} rotation-x={0.72}>
+              <mesh position={[sd * 0.2, -0.05, 0.24]} rotation-x={1.15} rotation-z={-sd * 0.18}>
                 <cylinderGeometry args={[0.012, 0.012, 1.0, 6]} />
                 <meshStandardMaterial color="#0f172a" roughness={0.5} />
               </mesh>

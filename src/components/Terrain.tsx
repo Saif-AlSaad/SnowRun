@@ -8,9 +8,9 @@ import { getSnowNoiseTexture } from '../game/textures';
 /* Endless alpine valley: recycled heightfield chunks displaced by the same
    analytic terrainH() the physics samples, vertex-colored by slope & depth. */
 
-const W = 170;
+const W = 220;
 const L = 64;
-const SX = 96;
+const SX = 112;
 const SZ = 32;
 const CHUNKS = 6;
 const SPAN = L * CHUNKS;
@@ -43,13 +43,13 @@ function rebuild(geo: THREE.BufferGeometry, sMid: number) {
 
     // slope -> exposed alpine granite, depth -> cool glacial blue shadowing
     const sl = Math.hypot(dx, dz);
-    const rock = THREE.MathUtils.clamp((sl - 0.68) / 1.15, 0, 1);
-    const dip = THREE.MathUtils.clamp((-h - 0.8) / 5.5, 0, 1);
-    let r = 0.96 + (0.39 - 0.96) * rock;
-    let g = 0.978 + (0.43 - 0.978) * rock;
-    let b = 1.0 + (0.49 - 1.0) * rock;
-    r *= 1 - dip * 0.11;
-    g *= 1 - dip * 0.055;
+    const rock = THREE.MathUtils.clamp((sl - 0.65) / 1.05, 0, 1);
+    const dip = THREE.MathUtils.clamp((-h - 0.6) / 5.0, 0, 1);
+    let r = 0.92 + (0.37 - 0.92) * rock;
+    let g = 0.945 + (0.41 - 0.945) * rock;
+    let b = 0.985 + (0.47 - 0.985) * rock;
+    r *= 1 - dip * 0.14;
+    g *= 1 - dip * 0.07;
     col.setXYZ(i, r, g, b);
   }
   pos.needsUpdate = true;
@@ -90,10 +90,10 @@ export function Terrain() {
     () =>
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.65,
-        metalness: 0.02,
+        roughness: 0.78,
+        metalness: 0.0,
         bumpMap: getSnowNoiseTexture(),
-        bumpScale: 0.14,
+        bumpScale: 0.16,
       }),
     [],
   );
