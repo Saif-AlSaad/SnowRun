@@ -84,8 +84,8 @@ function SunLight({ shadows }: { shadows: boolean }) {
     <directionalLight
       ref={light}
       castShadow={shadows}
-      color="#ffd9ab"
-      intensity={2.1}
+      color="#ffebd2"
+      intensity={1.75}
       shadow-mapSize-width={1536}
       shadow-mapSize-height={1536}
       shadow-camera-left={-28}
@@ -119,7 +119,7 @@ export function Scene() {
         <color attach="background" args={['#dce3ef']} />
         <fog attach="fog" args={['#dce3ef', 58, 250]} />
 
-        <hemisphereLight args={['#cfe1ff', '#e4ecf7', 0.95]} />
+        <hemisphereLight args={['#b8d4ff', '#d5e2f2', 1.05]} />
         <SunLight shadows={high} />
 
         <CameraRig />

@@ -41,15 +41,15 @@ function rebuild(geo: THREE.BufferGeometry, sMid: number) {
     const invLen = 1 / Math.hypot(-dx, 1, -dz);
     norm.setXYZ(i, -dx * invLen, invLen, -dz * invLen);
 
-    // slope -> exposed alpine granite, depth -> cool glacial blue shadowing
+    // slope -> exposed alpine granite on steep outer walls, depth -> cool glacial blue shadowing
     const sl = Math.hypot(dx, dz);
-    const rock = THREE.MathUtils.clamp((sl - 0.65) / 1.05, 0, 1);
+    const rock = THREE.MathUtils.clamp((sl - 0.88) / 1.1, 0, 1);
     const dip = THREE.MathUtils.clamp((-h - 0.6) / 5.0, 0, 1);
-    let r = 0.92 + (0.37 - 0.92) * rock;
-    let g = 0.945 + (0.41 - 0.945) * rock;
-    let b = 0.985 + (0.47 - 0.985) * rock;
+    let r = 0.94 + (0.42 - 0.94) * rock;
+    let g = 0.965 + (0.47 - 0.965) * rock;
+    let b = 0.995 + (0.55 - 0.995) * rock;
     r *= 1 - dip * 0.14;
-    g *= 1 - dip * 0.07;
+    g *= 1 - dip * 0.06;
     col.setXYZ(i, r, g, b);
   }
   pos.needsUpdate = true;
@@ -60,6 +60,7 @@ function rebuild(geo: THREE.BufferGeometry, sMid: number) {
 
 function Chunk({ index, mat }: { index: number; mat: THREE.Material }) {
   const sMid = useRef(index * L);
+  const lastDist = useRef(0);
   const meshRef = useRef<THREE.Mesh>(null!);
 
   const geo = useMemo(() => {
@@ -70,15 +71,18 @@ function Chunk({ index, mat }: { index: number; mat: THREE.Material }) {
   }, []);
 
   useFrame(() => {
-    // chunk fully behind the camera -> teleport far ahead with fresh relief;
-    // also wrap backward cleanly when runtime.distance resets on restart
-    if (sMid.current > runtime.distance + SPAN + L * 0.5) {
+    // Handle run restarts cleanly when runtime.distance jumps back to 0
+    if (runtime.distance < lastDist.current - 10) {
       sMid.current = index * L;
       rebuild(geo, sMid.current);
-    } else if (sMid.current < runtime.distance + 16) {
-      sMid.current += SPAN;
+    } else if (sMid.current < runtime.distance - (L * 0.5 + 20)) {
+      // Only recycle once the chunk's leading edge is >20m behind the origin (well behind camera)
+      while (sMid.current < runtime.distance - (L * 0.5 + 20)) {
+        sMid.current += SPAN;
+      }
       rebuild(geo, sMid.current);
     }
+    lastDist.current = runtime.distance;
     meshRef.current.position.z = runtime.distance - sMid.current;
   });
 

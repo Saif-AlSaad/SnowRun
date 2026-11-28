@@ -171,9 +171,10 @@ function buildPeakGeo(radius: number, height: number): THREE.BufferGeometry {
   const g = new THREE.ConeGeometry(radius, height, 7, 4).toNonIndexed();
   const pos = g.attributes.position as THREE.BufferAttribute;
   const col = new Float32Array(pos.count * 3);
-  const rock = new THREE.Color('#8094b0');
-  const snow = new THREE.Color('#eef2f8');
+  const rock = new THREE.Color('#7a90b0');
+  const snow = new THREE.Color('#c8d8ec');
   const mist = new THREE.Color('#dce3ef');
+  const shade = new THREE.Color('#6b80a0');
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -181,15 +182,16 @@ function buildPeakGeo(radius: number, height: number): THREE.BufferGeometry {
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const yn = (y + height * 0.5) / height; // 0 at base, 1 at peak
-    // subtle craggy silhouette displacement away from tip
     if (yn > 0.05 && yn < 0.95) {
       const jitter = Math.sin(x * 0.09 + z * 0.07) * 6.5 * (1 - yn);
       pos.setX(i, x + jitter);
     }
-    const snowLine = 0.48 + Math.sin(x * 0.06 + z * 0.05) * 0.08;
+    const snowLine = 0.5 + Math.sin(x * 0.06 + z * 0.05) * 0.08;
     c.copy(yn > snowLine ? snow : rock);
-    // blend base into horizon mist so peaks emerge naturally out of haze
-    const haze = Math.pow(1 - Math.min(Math.max(yn, 0), 1), 1.6) * 0.85;
+    // subtle left-sun / right-shadow atmospheric ridge shading
+    const sunSide = THREE.MathUtils.clamp(-x / Math.max(radius, 1) * 0.5 + 0.5, 0, 1);
+    c.lerp(shade, (1 - sunSide) * 0.25);
+    const haze = Math.pow(1 - Math.min(Math.max(yn, 0), 1), 1.35) * 0.92;
     c.lerp(mist, haze);
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
