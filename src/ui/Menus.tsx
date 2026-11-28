@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Award,
   Flag,
   Gauge,
+  Home,
   MountainSnow,
   MousePointer2,
   Play,
   RotateCcw,
   Route,
+  Sliders,
+  Sparkles,
   Timer,
   Trophy,
   Volume2,
@@ -33,15 +37,26 @@ function Chip({ children, delay }: { children: ReactNode; delay: string }) {
 
 function MuteButton() {
   const muted = useGameStore((s) => s.muted);
+  const quality = useGameStore((s) => s.quality);
   return (
-    <button
-      data-ui
-      onClick={controller.toggleMute}
-      aria-label="Toggle sound"
-      className="icon-btn absolute bottom-5 right-5 flex h-11 w-11 items-center justify-center border border-white/25 bg-white/10 text-white backdrop-blur-sm"
-    >
-      {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-    </button>
+    <div className="absolute bottom-5 right-5 flex gap-2">
+      <button
+        data-ui
+        onClick={controller.toggleQuality}
+        aria-label="Toggle graphics quality"
+        className="icon-btn flex h-11 items-center gap-1.5 border border-white/25 bg-white/10 px-3 text-[11px] font-bold tracking-[0.2em] text-white backdrop-blur-sm"
+      >
+        <Sliders size={14} /> {quality.toUpperCase()}
+      </button>
+      <button
+        data-ui
+        onClick={controller.toggleMute}
+        aria-label="Toggle sound"
+        className="icon-btn flex h-11 w-11 items-center justify-center border border-white/25 bg-white/10 text-white backdrop-blur-sm"
+      >
+        {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+      </button>
+    </div>
   );
 }
 
@@ -63,21 +78,24 @@ function MenuScreen() {
         </p>
       </div>
 
-      <div className="mt-8 flex max-w-xl flex-wrap items-center justify-center gap-2">
+      <div className="mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-2">
         <Chip delay="0.2s">
           <ArrowLeft size={13} />
           <ArrowRight size={13} /> STEER — A / D
         </Chip>
-        <Chip delay="0.28s">
-          <ArrowUp size={13} /> JUMP — SPACE
+        <Chip delay="0.26s">
+          <ArrowUp size={13} /> JUMP · AIR 360° — SPACE
         </Chip>
-        <Chip delay="0.36s">
+        <Chip delay="0.32s">
+          <ArrowDown size={13} /> TUCK BOOST — S
+        </Chip>
+        <Chip delay="0.38s">
           <MousePointer2 size={13} /> DRAG · TAP — TOUCH
         </Chip>
         <Chip delay="0.44s">
-          <Flag size={13} /> GATES +100
+          <Flag size={13} /> GATE STREAK +100×
         </Chip>
-        <Chip delay="0.52s">
+        <Chip delay="0.5s">
           <Wind size={13} /> WIPEOUTS FEED THE AVALANCHE
         </Chip>
       </div>
@@ -109,13 +127,14 @@ function MenuScreen() {
 
 function PauseScreen() {
   const score = useGameStore((s) => s.score);
+  const quality = useGameStore((s) => s.quality);
   return (
     <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/55 backdrop-blur-[6px] px-4">
       <h2 className="rise-in font-display text-7xl tracking-[0.08em] text-white">PAUSED</h2>
       <p className="rise-in mt-2 font-display text-2xl text-slate-200/90" style={{ animationDelay: '0.1s' }}>
         {score.toLocaleString('en-US')} PTS
       </p>
-      <div className="rise-in mt-8 flex gap-3" style={{ animationDelay: '0.2s' }}>
+      <div className="rise-in mt-8 flex flex-wrap justify-center gap-3" style={{ animationDelay: '0.2s' }}>
         <button
           data-ui
           onClick={controller.resume}
@@ -130,9 +149,24 @@ function PauseScreen() {
         >
           <RotateCcw size={16} strokeWidth={2.6} /> RESTART
         </button>
+        <button
+          data-ui
+          onClick={controller.menu}
+          className="snow-btn flex items-center gap-2.5 rounded-full border border-white/30 bg-white/5 px-6 py-3.5 font-display text-base tracking-[0.22em] text-slate-200 backdrop-blur-sm"
+        >
+          <Home size={16} strokeWidth={2.4} /> MENU
+        </button>
       </div>
-      <p className="rise-in mt-6 text-[10px] font-bold tracking-[0.35em] text-slate-400" style={{ animationDelay: '0.3s' }}>
-        P — RESUME · M — MUTE
+      <button
+        data-ui
+        onClick={controller.toggleQuality}
+        className="icon-btn rise-in mt-5 flex items-center gap-2 border border-white/25 bg-white/10 px-4 py-1.5 text-[11px] font-bold tracking-[0.24em] text-slate-200"
+        style={{ animationDelay: '0.26s' }}
+      >
+        <Sliders size={13} /> GRAPHICS: {quality.toUpperCase()}
+      </button>
+      <p className="rise-in mt-5 text-[10px] font-bold tracking-[0.35em] text-slate-400" style={{ animationDelay: '0.3s' }}>
+        P / ESC — RESUME · R — RESTART · M — MUTE
       </p>
     </div>
   );
@@ -186,20 +220,29 @@ function GameOverScreen() {
         <Stat icon={<Award size={16} />} label="BEST" value={best.toLocaleString('en-US')} delay="0.22s" accent="text-amber-300" />
         <Stat icon={<Route size={16} />} label="DISTANCE" value={`${(stats.dist / 1000).toFixed(2)} KM`} delay="0.28s" accent="text-emerald-300" />
         <Stat icon={<Flag size={16} />} label="GATES" value={String(stats.gates)} delay="0.34s" accent="text-sky-300" />
-        <Stat icon={<Gauge size={16} />} label="TOP SPEED" value={`${Math.round(stats.top * 3.6)} KM/H`} delay="0.4s" accent="text-red-300" />
+        <Stat icon={<Sparkles size={16} />} label="BEST STREAK" value={`${stats.combo}X`} delay="0.38s" accent="text-amber-300" />
+        <Stat icon={<Gauge size={16} />} label="TOP SPEED" value={`${Math.round(stats.top * 3.6)} KM/H`} delay="0.42s" accent="text-red-300" />
         <Stat icon={<Timer size={16} />} label="LONGEST AIR" value={`${stats.air.toFixed(2)} S`} delay="0.46s" accent="text-amber-300" />
       </div>
 
-      <button
-        data-ui
-        onClick={controller.start}
-        style={{ animationDelay: '0.56s' }}
-        className="snow-btn rise-in mt-9 flex items-center gap-3 rounded-full bg-white/95 px-10 py-4 font-display text-xl tracking-[0.25em] text-slate-900 shadow-[0_10px_36px_rgba(2,12,27,0.4)]"
-      >
-        <RotateCcw size={20} strokeWidth={2.6} /> RIDE AGAIN
-      </button>
+      <div className="rise-in mt-9 flex flex-wrap justify-center gap-3" style={{ animationDelay: '0.56s' }}>
+        <button
+          data-ui
+          onClick={controller.start}
+          className="snow-btn flex items-center gap-3 rounded-full bg-white/95 px-10 py-4 font-display text-xl tracking-[0.25em] text-slate-900 shadow-[0_10px_36px_rgba(2,12,27,0.4)]"
+        >
+          <RotateCcw size={20} strokeWidth={2.6} /> RIDE AGAIN
+        </button>
+        <button
+          data-ui
+          onClick={controller.menu}
+          className="snow-btn flex items-center gap-2.5 rounded-full border border-white/35 bg-white/10 px-7 py-4 font-display text-xl tracking-[0.22em] text-white backdrop-blur-sm"
+        >
+          <Home size={18} strokeWidth={2.4} /> MENU
+        </button>
+      </div>
       <p className="rise-in mt-3 text-[10px] font-bold tracking-[0.35em] text-slate-300/70" style={{ animationDelay: '0.66s' }}>
-        OR PRESS ENTER
+        ENTER / R — RIDE AGAIN
       </p>
     </div>
   );

@@ -55,12 +55,14 @@ export function Hud() {
   const score = useGameStore((s) => s.score);
   const best = useGameStore((s) => s.best);
   const gates = useGameStore((s) => s.gates);
+  const combo = useGameStore((s) => s.combo);
   const muted = useGameStore((s) => s.muted);
   const msg = useGameStore((s) => s.msg);
 
   const [kmh, setKmh] = useState(0);
   const [dist, setDist] = useState(0);
   const [gap, setGap] = useState(62);
+  const [tucking, setTucking] = useState(false);
 
   useEffect(() => {
     if (status !== 'playing' && status !== 'paused') return;
@@ -68,6 +70,7 @@ export function Hud() {
       setKmh(Math.round(runtime.speed * 3.6));
       setDist(Math.floor(runtime.distance));
       setGap(runtime.gap);
+      setTucking(runtime.input.tuck && runtime.grounded && runtime.tumble <= 0);
     };
     sync();
     const id = window.setInterval(sync, 100);
@@ -98,6 +101,11 @@ export function Hud() {
         <p className="mt-2 font-display text-lg leading-none text-slate-100/90">
           {dist.toLocaleString('en-US')} M
         </p>
+        {tucking && (
+          <p className="mt-1.5 inline-block border border-amber-300/60 bg-amber-900/50 px-2 py-0.5 text-[10px] font-bold tracking-[0.25em] text-amber-200">
+            TUCK BOOST
+          </p>
+        )}
       </div>
 
       {/* avalanche proximity */}
@@ -139,6 +147,11 @@ export function Hud() {
         <div className="flex items-center gap-2 text-white">
           <Flag size={18} className="text-sky-200" />
           <span className="font-display text-3xl leading-none">{gates}</span>
+          {combo > 1 && (
+            <span className="ml-1 border border-amber-300/60 bg-amber-900/55 px-2 py-0.5 font-display text-sm tracking-[0.18em] text-amber-200">
+              {combo}X STREAK
+            </span>
+          )}
         </div>
       </div>
 

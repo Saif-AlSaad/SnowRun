@@ -49,7 +49,23 @@ export const controller = {
       gates: runtime.gates,
       air: runtime.bestAir,
       top: runtime.topSpeed,
+      combo: runtime.bestCombo,
     });
+  },
+
+  menu() {
+    clearInput();
+    resetRuntime();
+    audio.stopLoops();
+    audio.stopMusic();
+    audio.click();
+    useGameStore.getState().toMenu();
+  },
+
+  toggleQuality() {
+    const st = useGameStore.getState();
+    audio.click();
+    st.setQuality(st.quality === 'high' ? 'low' : 'high');
   },
 
   toggleMute() {

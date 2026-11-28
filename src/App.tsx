@@ -40,10 +40,20 @@ export default function App() {
           if (st.status === 'playing') runtime.jumpQueued = true;
           e.preventDefault();
           break;
+        case 'ArrowDown':
+        case 'KeyS':
+          runtime.input.tuck = true;
+          e.preventDefault();
+          break;
         case 'KeyP':
         case 'Escape':
           if (st.status === 'playing') controller.pause();
           else if (st.status === 'paused') controller.resume();
+          break;
+        case 'KeyR':
+          if (st.status === 'playing' || st.status === 'paused' || st.status === 'gameover') {
+            controller.start();
+          }
           break;
         case 'KeyM':
           controller.toggleMute();
@@ -62,6 +72,10 @@ export default function App() {
         case 'ArrowRight':
         case 'KeyD':
           runtime.input.right = false;
+          break;
+        case 'ArrowDown':
+        case 'KeyS':
+          runtime.input.tuck = false;
           break;
       }
     };

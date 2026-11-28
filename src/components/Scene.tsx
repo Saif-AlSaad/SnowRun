@@ -53,7 +53,7 @@ function CameraRig() {
     cam.position.lerp(pos, k);
     cam.lookAt(look);
 
-    const targetFov = 58 + speedN * 10 + buried * 14;
+    const targetFov = 58 + speedN * 10 + buried * 14 + (runtime.input.tuck && status === 'playing' ? 4 : 0);
     cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-4 * dt));
     cam.updateProjectionMatrix();
   });
@@ -101,11 +101,13 @@ function SunLight() {
 }
 
 export function Scene() {
+  const quality = useGameStore((s) => s.quality);
+  const high = quality === 'high';
   return (
     <div className="absolute inset-0">
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
+        shadows={high}
+        dpr={high ? [1, 1.75] : [1, 1.25]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         camera={{ fov: 58, near: 0.1, far: 1000, position: [0, 6, 9.4] }}
         onCreated={({ gl }) => {
@@ -130,11 +132,13 @@ export function Scene() {
         <ParticleSystem />
         <Systems />
 
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.72} luminanceSmoothing={0.3} radius={0.7} />
-          <BrightnessContrast brightness={0.02} contrast={0.09} />
-          <Vignette offset={0.18} darkness={0.62} />
-        </EffectComposer>
+        {high && (
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur intensity={0.45} luminanceThreshold={0.76} luminanceSmoothing={0.3} radius={0.65} />
+            <BrightnessContrast brightness={0.02} contrast={0.09} />
+            <Vignette offset={0.18} darkness={0.62} />
+          </EffectComposer>
+        )}
       </Canvas>
     </div>
   );

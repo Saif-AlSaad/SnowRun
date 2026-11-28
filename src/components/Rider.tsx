@@ -49,17 +49,20 @@ export function Rider() {
       const slopePitch = r.grounded
         ? Math.atan2(terrainH(r.playerX, r.distance - 1.2) - terrainH(r.playerX, r.distance + 1.2), 2.4)
         : 0;
+      const tuck = r.grounded && r.input.tuck && r.tumble <= 0;
       s.roll += (THREE.MathUtils.clamp(-r.velX * 0.035, -0.65, 0.65) - s.roll) * k;
       const targetPitch = r.grounded
         ? THREE.MathUtils.clamp(slopePitch * 0.75 + 0.12 + Math.min(Math.abs(r.velX) * 0.005, 0.1), -0.35, 0.55)
         : THREE.MathUtils.clamp(0.18 - r.velY * 0.016, -0.25, 0.55);
       s.pitch += (targetPitch - s.pitch) * k;
       s.yaw += (-r.velX * 0.016 - s.yaw) * k;
-      b.rotation.set(s.pitch, s.yaw, s.roll);
+      const trickYaw = r.trickSpin > 0 ? r.trickSpin * Math.PI * 2 : 0;
+      b.rotation.set(s.pitch, s.yaw + trickYaw, s.roll);
 
-      s.crouch = THREE.MathUtils.damp(s.crouch, 0, 8, dt);
+      s.crouch = THREE.MathUtils.damp(s.crouch, tuck ? 0.15 : 0, 10, dt);
       const carveCompress = Math.min(Math.abs(r.velX) * 0.005, 0.07);
       upper.current.position.y = 0.72 - s.crouch - carveCompress;
+      upper.current.rotation.x = THREE.MathUtils.damp(upper.current.rotation.x, tuck ? 0.92 : 0.52, 10, dt);
 
       const pump = r.grounded ? Math.sin(r.time * 7.5) * Math.min(r.speed / 34, 1) * 0.04 : 0.06;
       s.py += (pump - s.py) * k;

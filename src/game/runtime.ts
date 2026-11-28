@@ -17,6 +17,7 @@ export interface Gate {
   x: number;
   s: number;
   scored: boolean;
+  passed: boolean;
 }
 
 export const runtime = {
@@ -41,8 +42,12 @@ export const runtime = {
   tumble: 0, // remaining wipeout time (control locked)
   invincible: 0,
   airT: 0,
+  trickSpin: 0, // 0..1 progress of active 360 trick
+  trickDone: false,
 
   gates: 0,
+  combo: 0,
+  bestCombo: 0,
   bestAir: 0,
 
   crashFlash: 0,
@@ -50,7 +55,7 @@ export const runtime = {
   buriedT: -1, // >= 0 while the avalanche is swallowing you
   lastNearMsg: -10,
 
-  input: { left: false, right: false, targetX: null as number | null },
+  input: { left: false, right: false, tuck: false, targetX: null as number | null },
 
   props: [] as Prop[],
   gatesArr: [] as Gate[],
@@ -100,7 +105,7 @@ function scatterInitial() {
   runtime.gatesArr.length = 0;
   for (let i = 0; i < 8; i++) {
     const s = 130 + i * 95 + rnd(-15, 15);
-    runtime.gatesArr.push({ id: runtime.idc++, x: rnd(-11, 11), s, scored: false });
+    runtime.gatesArr.push({ id: runtime.idc++, x: rnd(-11, 11), s, scored: false, passed: false });
     runtime.lastGateS = Math.max(runtime.lastGateS, s);
   }
   for (let i = 0; i < 7; i++) {
@@ -178,6 +183,7 @@ export function recycleProp(p: Prop, distance: number) {
 
 export function recycleGate(g: Gate, distance: number) {
   g.scored = false;
+  g.passed = false;
   g.s = Math.max(runtime.lastGateS, distance + 60) + 75 + rnd(0, 45);
   g.x = pickClearX(g.s, 'gate', () => rnd(-11, 11), g.id);
   runtime.lastGateS = g.s;
@@ -186,6 +192,7 @@ export function recycleGate(g: Gate, distance: number) {
 export function clearInput() {
   runtime.input.left = false;
   runtime.input.right = false;
+  runtime.input.tuck = false;
   runtime.input.targetX = null;
 }
 
@@ -211,7 +218,11 @@ export function resetRuntime() {
   runtime.tumble = 0;
   runtime.invincible = 0;
   runtime.airT = 0;
+  runtime.trickSpin = 0;
+  runtime.trickDone = false;
   runtime.gates = 0;
+  runtime.combo = 0;
+  runtime.bestCombo = 0;
   runtime.bestAir = 0;
 
   runtime.crashFlash = 0;

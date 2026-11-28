@@ -18,6 +18,10 @@ function wipeout(st: Store) {
   if (runtime.invincible > 0 || runtime.tumble > 0 || !runtime.alive || runtime.buriedT >= 0) return;
   runtime.tumble = 1.3;
   runtime.invincible = 2.6;
+  runtime.trickSpin = 0;
+  runtime.trickDone = false;
+  runtime.combo = 0;
+  st.setCombo(0);
   runtime.crashFlash = 1;
   runtime.shake = 1.35;
   runtime.gap = Math.max(runtime.gap - 7, 0);
@@ -58,10 +62,11 @@ export function Systems() {
     if (playing) runtime.elapsed += dt;
 
     /* ---------- speed ---------- */
+    const tucking = playing && runtime.alive && runtime.buriedT < 0 && runtime.tumble <= 0 && runtime.grounded && runtime.input.tuck;
     if (playing && runtime.alive) {
-      const cruise = Math.min(24 + runtime.elapsed * 0.05, 34);
+      const cruise = Math.min(24 + runtime.elapsed * 0.05, 34) + (tucking ? 6.5 : 0);
       const target = runtime.tumble > 0 ? 8 : cruise;
-      runtime.speed = THREE.MathUtils.damp(runtime.speed, target, runtime.tumble > 0 ? 2.2 : 0.75, dt);
+      runtime.speed = THREE.MathUtils.damp(runtime.speed, target, runtime.tumble > 0 ? 2.2 : tucking ? 1.35 : 0.75, dt);
       if (runtime.grounded && runtime.tumble <= 0) {
         // carving scrubs speed — wide turns keep you ahead of the wall
         runtime.speed = Math.max(runtime.speed - Math.abs(runtime.velX) * dt * 0.55, 6);
@@ -101,7 +106,7 @@ export function Systems() {
 
     if (control) {
       const iv = (runtime.input.right ? 1 : 0) - (runtime.input.left ? 1 : 0);
-      const maxSteer = 12 + runtime.speed * 0.16;
+      const maxSteer = (12 + runtime.speed * 0.16) * (tucking ? 0.72 : 1);
       if (runtime.input.targetX !== null) {
         const dx = runtime.input.targetX - runtime.playerX;
         runtime.velX = THREE.MathUtils.damp(
@@ -119,12 +124,14 @@ export function Systems() {
     runtime.playerX = THREE.MathUtils.clamp(runtime.playerX + runtime.velX * dt, -17, 17);
 
     if (active) {
-      // jumping
+      // jumping & mid-air 360 trick
       if (runtime.jumpQueued) {
         runtime.jumpQueued = false;
         if (runtime.grounded && control) {
           runtime.velY = 8.6 + runtime.speed * 0.07;
           runtime.grounded = false;
+          runtime.trickSpin = 0;
+          runtime.trickDone = false;
           audio.jumpWhoosh();
           pool.burst({
             x: runtime.playerX,
@@ -137,6 +144,9 @@ export function Systems() {
             gravity: 12,
             life: 0.6,
           });
+        } else if (!runtime.grounded && control && runtime.trickSpin === 0 && !runtime.trickDone && runtime.velY > -4) {
+          runtime.trickSpin = 0.001;
+          audio.jumpWhoosh();
         }
       }
 
@@ -144,6 +154,13 @@ export function Systems() {
         runtime.velY -= 30 * dt;
         runtime.playerY += runtime.velY * dt;
         runtime.airT += dt;
+        if (runtime.trickSpin > 0 && !runtime.trickDone) {
+          runtime.trickSpin += dt * 1.95;
+          if (runtime.trickSpin >= 1) {
+            runtime.trickSpin = 0;
+            runtime.trickDone = true;
+          }
+        }
         if (runtime.playerY <= gy && runtime.velY <= 0) {
           // landing
           runtime.playerY = gy;
@@ -162,12 +179,20 @@ export function Systems() {
             gravity: 14,
             life: 0.9,
           });
-          if (runtime.airT > 0.5) {
+          if (runtime.trickDone) {
+            const trickPts = 150;
+            runtime.scoreFloat += trickPts;
+            runtime.bestAir = Math.max(runtime.bestAir, runtime.airT);
+            audio.gateChime();
+            st.pushMsg(`360° TRICK +${trickPts}`, 'air');
+          } else if (runtime.airT > 0.5) {
             const pts = Math.round(runtime.airT * 130);
             runtime.scoreFloat += pts;
             runtime.bestAir = Math.max(runtime.bestAir, runtime.airT);
             st.pushMsg(runtime.airT > 1.05 ? `HUGE AIR +${pts}` : `AIR +${pts}`, 'air');
           }
+          runtime.trickSpin = 0;
+          runtime.trickDone = false;
           runtime.velY = 0;
           runtime.airT = 0;
         }
@@ -176,6 +201,8 @@ export function Systems() {
         if (gy < runtime.playerY - 0.4) {
           runtime.grounded = false;
           runtime.velY = Math.max(runtime.velY, 0.5);
+          runtime.trickSpin = 0;
+          runtime.trickDone = false;
         } else {
           runtime.playerY = THREE.MathUtils.damp(runtime.playerY, gy, 20, dt);
         }
@@ -283,22 +310,30 @@ export function Systems() {
       if (!g.scored && ds < 0) {
         g.scored = true;
         if (Math.abs(runtime.playerX - g.x) < 2.3) {
-          runtime.scoreFloat += 100;
+          g.passed = true;
+          runtime.combo = Math.min(runtime.combo + 1, 5);
+          runtime.bestCombo = Math.max(runtime.bestCombo, runtime.combo);
+          const pts = 100 * runtime.combo;
+          runtime.scoreFloat += pts;
           runtime.gates++;
           st.setGates(runtime.gates);
+          st.setCombo(runtime.combo);
           audio.gateChime();
-          st.pushMsg('GATE +100', 'info');
+          st.pushMsg(runtime.combo > 1 ? `GATE x${runtime.combo} +${pts}` : 'GATE +100', 'info');
           pool.burst({
             x: runtime.playerX,
             y: runtime.playerY + 1.4,
             z: 0,
             count: 14,
-            colors: ['#ffffff', '#dbeafe', '#bfdbfe'],
+            colors: ['#ffffff', '#dbeafe', '#fde68a'],
             speed: 5,
             up: 0.8,
             gravity: 8,
             life: 0.8,
           });
+        } else if (runtime.combo > 0) {
+          runtime.combo = 0;
+          st.setCombo(0);
         }
       }
     }

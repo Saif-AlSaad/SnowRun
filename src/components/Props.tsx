@@ -160,21 +160,30 @@ function GateMesh({ g }: { g: Gate }) {
   const ref = useRef<THREE.Group>(null!);
   const fl = useRef<THREE.Mesh>(null!);
   const fr = useRef<THREE.Mesh>(null!);
+  const mL = useRef<THREE.MeshStandardMaterial>(null!);
+  const mR = useRef<THREE.MeshStandardMaterial>(null!);
   useFrame(() => {
     const grp = ref.current;
     grp.position.set(g.x, terrainH(g.x, g.s) - 0.02, runtime.distance - g.s);
     const flap = Math.sin(runtime.time * 4 + g.id) * 0.28;
     fl.current.rotation.y = flap;
     fr.current.rotation.y = -flap;
+    const hit = g.passed;
+    mL.current.color.set(hit ? '#34d399' : '#dc2626');
+    mR.current.color.set(hit ? '#34d399' : '#2563eb');
+    mL.current.emissive.set(hit ? '#10b981' : '#000000');
+    mR.current.emissive.set(hit ? '#10b981' : '#000000');
+    mL.current.emissiveIntensity = hit ? 0.6 : 0;
+    mR.current.emissiveIntensity = hit ? 0.6 : 0;
   });
   return (
     <group ref={ref}>
       <mesh geometry={gateGeo} material={propMaterial} castShadow />
       <mesh ref={fl} geometry={pennantL} position={[-2.2, 2.08, 0]}>
-        <meshStandardMaterial color="#dc2626" side={THREE.DoubleSide} roughness={0.85} />
+        <meshStandardMaterial ref={mL} color="#dc2626" side={THREE.DoubleSide} roughness={0.85} />
       </mesh>
       <mesh ref={fr} geometry={pennantR} position={[2.2, 2.08, 0]}>
-        <meshStandardMaterial color="#2563eb" side={THREE.DoubleSide} roughness={0.85} />
+        <meshStandardMaterial ref={mR} color="#2563eb" side={THREE.DoubleSide} roughness={0.85} />
       </mesh>
     </group>
   );
