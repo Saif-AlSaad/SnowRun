@@ -1,0 +1,60 @@
+import { useGameStore } from './store';
+import { resetRuntime, runtime } from './runtime';
+import { audio } from './audio';
+
+/* Glue between the simulation, the UI store and the audio engine. */
+
+export const controller = {
+  start() {
+    resetRuntime();
+    audio.ensure();
+    audio.resume();
+    audio.stopMusic();
+    audio.stopLoops();
+    audio.click();
+    audio.startMusic();
+    audio.startLoops();
+    useGameStore.getState().startGame();
+  },
+
+  pause() {
+    const s = useGameStore.getState();
+    if (s.status !== 'playing') return;
+    s.pauseGame();
+    audio.suspend();
+  },
+
+  resume() {
+    const s = useGameStore.getState();
+    if (s.status !== 'paused') return;
+    audio.resume();
+    s.resumeGame();
+  },
+
+  buried() {
+    const st = useGameStore.getState();
+    st.setScore(Math.floor(runtime.scoreFloat));
+    audio.buriedSwell();
+  },
+
+  gameover() {
+    const st = useGameStore.getState();
+    st.setScore(Math.floor(runtime.scoreFloat));
+    audio.gameoverTone();
+    audio.stopLoops();
+    audio.stopMusic();
+    st.endGame({
+      dist: runtime.distance,
+      gates: runtime.gates,
+      air: runtime.bestAir,
+      top: runtime.topSpeed,
+    });
+  },
+
+  toggleMute() {
+    const st = useGameStore.getState();
+    const next = !st.muted;
+    st.setMuted(next);
+    audio.setMuted(next);
+  },
+};
