@@ -45,14 +45,6 @@ body {
   opacity: 0;
 }
 
-.screen-vignette {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  background: radial-gradient(ellipse at center, transparent 56%, rgba(10, 20, 38, 0.38) 100%);
-}
-
 /* ------------------------------- animations ------------------------------ */
 @keyframes msgPop {
   0% {

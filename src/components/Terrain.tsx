@@ -70,8 +70,12 @@ function Chunk({ index, mat }: { index: number; mat: THREE.Material }) {
   }, []);
 
   useFrame(() => {
-    // chunk fully behind the camera → teleport far ahead with fresh relief
-    if (sMid.current < runtime.distance + 16) {
+    // chunk fully behind the camera -> teleport far ahead with fresh relief;
+    // also wrap backward cleanly when runtime.distance resets on restart
+    if (sMid.current > runtime.distance + SPAN + L * 0.5) {
+      sMid.current = index * L;
+      rebuild(geo, sMid.current);
+    } else if (sMid.current < runtime.distance + 16) {
       sMid.current += SPAN;
       rebuild(geo, sMid.current);
     }

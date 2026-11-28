@@ -1,12 +1,12 @@
-import { useMemo, useReducer, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Gate, Prop, runtime } from '../game/runtime';
+import { runtime } from '../game/runtime';
 import { terrainH } from '../game/noise';
 
-/* Props are single merged meshes (1 draw call each) transformed per-frame
-   from pool data — x/s live in the runtime, ground height via terrainH(). */
+/* Props & gates rendered via InstancedMesh (~10 draw calls total instead of
+   ~160 individual meshes and per-frame React callbacks). */
 
 function mat4(
   x = 0, y = 0, z = 0,
@@ -141,100 +141,188 @@ const propMaterial = new THREE.MeshStandardMaterial({
   flatShading: true,
 });
 
-function PropMesh({ p, geo }: { p: Prop; geo: THREE.BufferGeometry }) {
-  const ref = useRef<THREE.Group>(null!);
-  useFrame(() => {
-    const g = ref.current;
-    g.position.set(p.x, terrainH(p.x, p.s) - 0.04, runtime.distance - p.s);
-    g.rotation.y = p.rot;
-    g.scale.setScalar(p.scale);
-  });
-  return (
-    <group ref={ref}>
-      <mesh geometry={geo} material={propMaterial} castShadow receiveShadow />
-    </group>
-  );
-}
+const flagMaterial = new THREE.MeshStandardMaterial({
+  color: '#ffffff',
+  side: THREE.DoubleSide,
+  roughness: 0.8,
+});
 
-function GateMesh({ g }: { g: Gate }) {
-  const ref = useRef<THREE.Group>(null!);
-  const fl = useRef<THREE.Mesh>(null!);
-  const fr = useRef<THREE.Mesh>(null!);
-  const mL = useRef<THREE.MeshStandardMaterial>(null!);
-  const mR = useRef<THREE.MeshStandardMaterial>(null!);
-  useFrame(() => {
-    const grp = ref.current;
-    grp.position.set(g.x, terrainH(g.x, g.s) - 0.02, runtime.distance - g.s);
-    const flap = Math.sin(runtime.time * 4 + g.id) * 0.28;
-    fl.current.rotation.y = flap;
-    fr.current.rotation.y = -flap;
-    const hit = g.passed;
-    mL.current.color.set(hit ? '#34d399' : '#dc2626');
-    mR.current.color.set(hit ? '#34d399' : '#2563eb');
-    mL.current.emissive.set(hit ? '#10b981' : '#000000');
-    mR.current.emissive.set(hit ? '#10b981' : '#000000');
-    mL.current.emissiveIntensity = hit ? 0.6 : 0;
-    mR.current.emissiveIntensity = hit ? 0.6 : 0;
-  });
-  return (
-    <group ref={ref}>
-      <mesh geometry={gateGeo} material={propMaterial} castShadow />
-      <mesh ref={fl} geometry={pennantL} position={[-2.2, 2.08, 0]}>
-        <meshStandardMaterial ref={mL} color="#dc2626" side={THREE.DoubleSide} roughness={0.85} />
-      </mesh>
-      <mesh ref={fr} geometry={pennantR} position={[2.2, 2.08, 0]}>
-        <meshStandardMaterial ref={mR} color="#2563eb" side={THREE.DoubleSide} roughness={0.85} />
-      </mesh>
-    </group>
-  );
-}
+const CAPS = {
+  tree: 48,
+  rock: 20,
+  log: 16,
+  ramp: 12,
+  gate: 12,
+};
 
-let treeGeos: THREE.BufferGeometry[];
-let rockGeos: THREE.BufferGeometry[];
-let logGeo: THREE.BufferGeometry;
-let rampGeo: THREE.BufferGeometry;
-let gateGeo: THREE.BufferGeometry;
-let pennantL: THREE.BufferGeometry;
-let pennantR: THREE.BufferGeometry;
+const COLOR_RED = new THREE.Color('#dc2626');
+const COLOR_BLUE = new THREE.Color('#2563eb');
+const COLOR_PASS = new THREE.Color('#34d399');
 
 export function Props() {
-  const [, force] = useReducer((x: number) => x + 1, 0);
-  const lastV = useRef(-1);
+  const treeRefs = useRef<(THREE.InstancedMesh | null)[]>([null, null, null]);
+  const rockRefs = useRef<(THREE.InstancedMesh | null)[]>([null, null]);
+  const logRef = useRef<THREE.InstancedMesh>(null!);
+  const rampRef = useRef<THREE.InstancedMesh>(null!);
+  const gateRef = useRef<THREE.InstancedMesh>(null!);
+  const flagLRef = useRef<THREE.InstancedMesh>(null!);
+  const flagRRef = useRef<THREE.InstancedMesh>(null!);
 
-  const built = useMemo(() => {
-    treeGeos = [buildTree0(), buildTree1(), buildTree2()];
-    rockGeos = [buildRock0(), buildRock1()];
-    logGeo = buildLog();
-    rampGeo = buildRamp();
-    gateGeo = buildGatePosts();
-    pennantL = buildPennant(1);
-    pennantR = buildPennant(-1);
-    return true;
-  }, []);
-  void built;
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const geos = useMemo(
+    () => ({
+      trees: [buildTree0(), buildTree1(), buildTree2()],
+      rocks: [buildRock0(), buildRock1()],
+      log: buildLog(),
+      ramp: buildRamp(),
+      gate: buildGatePosts(),
+      pennantL: buildPennant(1),
+      pennantR: buildPennant(-1),
+    }),
+    [],
+  );
 
   useFrame(() => {
-    if (lastV.current !== runtime.bump) {
-      lastV.current = runtime.bump;
-      force();
-    }
-  });
+    const tCounts = [0, 0, 0];
+    const rCounts = [0, 0];
+    let lCount = 0;
+    let rmCount = 0;
 
-  const pickGeo = (p: Prop) => {
-    if (p.kind === 'tree') return treeGeos[p.id % treeGeos.length];
-    if (p.kind === 'rock') return rockGeos[p.id % rockGeos.length];
-    if (p.kind === 'log') return logGeo;
-    return rampGeo;
-  };
+    for (const p of runtime.props) {
+      const y = terrainH(p.x, p.s) - 0.04;
+      const z = runtime.distance - p.s;
+      dummy.position.set(p.x, y, z);
+      dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.setScalar(p.scale);
+      dummy.updateMatrix();
+
+      if (p.kind === 'tree') {
+        const v = p.id % 3;
+        const m = treeRefs.current[v];
+        if (m && tCounts[v] < CAPS.tree) m.setMatrixAt(tCounts[v]++, dummy.matrix);
+      } else if (p.kind === 'rock') {
+        const v = p.id % 2;
+        const m = rockRefs.current[v];
+        if (m && rCounts[v] < CAPS.rock) m.setMatrixAt(rCounts[v]++, dummy.matrix);
+      } else if (p.kind === 'log') {
+        if (lCount < CAPS.log) logRef.current.setMatrixAt(lCount++, dummy.matrix);
+      } else if (rmCount < CAPS.ramp) {
+        rampRef.current.setMatrixAt(rmCount++, dummy.matrix);
+      }
+    }
+
+    for (let v = 0; v < 3; v++) {
+      const m = treeRefs.current[v];
+      if (m) {
+        m.count = tCounts[v];
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
+    for (let v = 0; v < 2; v++) {
+      const m = rockRefs.current[v];
+      if (m) {
+        m.count = rCounts[v];
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
+    logRef.current.count = lCount;
+    logRef.current.instanceMatrix.needsUpdate = true;
+    rampRef.current.count = rmCount;
+    rampRef.current.instanceMatrix.needsUpdate = true;
+
+    let gCount = 0;
+    for (const g of runtime.gatesArr) {
+      if (gCount >= CAPS.gate) break;
+      const gy = terrainH(g.x, g.s) - 0.02;
+      const gz = runtime.distance - g.s;
+      const flap = Math.sin(runtime.time * 4 + g.id) * 0.28;
+
+      dummy.position.set(g.x, gy, gz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      gateRef.current.setMatrixAt(gCount, dummy.matrix);
+
+      dummy.position.set(g.x - 2.2, gy + 2.08, gz);
+      dummy.rotation.set(0, flap, 0);
+      dummy.updateMatrix();
+      flagLRef.current.setMatrixAt(gCount, dummy.matrix);
+      flagLRef.current.setColorAt(gCount, g.passed ? COLOR_PASS : COLOR_RED);
+
+      dummy.position.set(g.x + 2.2, gy + 2.08, gz);
+      dummy.rotation.set(0, -flap, 0);
+      dummy.updateMatrix();
+      flagRRef.current.setMatrixAt(gCount, dummy.matrix);
+      flagRRef.current.setColorAt(gCount, g.passed ? COLOR_PASS : COLOR_BLUE);
+
+      gCount++;
+    }
+    gateRef.current.count = gCount;
+    gateRef.current.instanceMatrix.needsUpdate = true;
+    flagLRef.current.count = gCount;
+    flagLRef.current.instanceMatrix.needsUpdate = true;
+    if (flagLRef.current.instanceColor) flagLRef.current.instanceColor.needsUpdate = true;
+    flagRRef.current.count = gCount;
+    flagRRef.current.instanceMatrix.needsUpdate = true;
+    if (flagRRef.current.instanceColor) flagRRef.current.instanceColor.needsUpdate = true;
+  });
 
   return (
     <group>
-      {runtime.props.map((p) => (
-        <PropMesh key={p.id} p={p} geo={pickGeo(p)} />
+      {geos.trees.map((geo, i) => (
+        <instancedMesh
+          key={`tree${i}`}
+          ref={(el) => {
+            treeRefs.current[i] = el;
+          }}
+          args={[geo, propMaterial, CAPS.tree]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+        />
       ))}
-      {runtime.gatesArr.map((g) => (
-        <GateMesh key={g.id} g={g} />
+      {geos.rocks.map((geo, i) => (
+        <instancedMesh
+          key={`rock${i}`}
+          ref={(el) => {
+            rockRefs.current[i] = el;
+          }}
+          args={[geo, propMaterial, CAPS.rock]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+        />
       ))}
+      <instancedMesh
+        ref={logRef}
+        args={[geos.log, propMaterial, CAPS.log]}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={rampRef}
+        args={[geos.ramp, propMaterial, CAPS.ramp]}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={gateRef}
+        args={[geos.gate, propMaterial, CAPS.gate]}
+        castShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={flagLRef}
+        args={[geos.pennantL, flagMaterial, CAPS.gate]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={flagRRef}
+        args={[geos.pennantR, flagMaterial, CAPS.gate]}
+        frustumCulled={false}
+      />
     </group>
   );
 }

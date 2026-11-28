@@ -61,7 +61,7 @@ function CameraRig() {
 }
 
 /* Low golden sun with soft PCF shadows that track the rider. */
-function SunLight() {
+function SunLight({ shadows }: { shadows: boolean }) {
   const light = useRef<THREE.DirectionalLight>(null!);
   const target = useMemo(() => new THREE.Object3D(), []);
   const { scene } = useThree();
@@ -83,17 +83,17 @@ function SunLight() {
   return (
     <directionalLight
       ref={light}
-      castShadow
+      castShadow={shadows}
       color="#ffd9ab"
       intensity={2.1}
-      shadow-mapSize-width={2048}
-      shadow-mapSize-height={2048}
-      shadow-camera-left={-42}
-      shadow-camera-right={42}
-      shadow-camera-top={42}
-      shadow-camera-bottom={-42}
+      shadow-mapSize-width={1536}
+      shadow-mapSize-height={1536}
+      shadow-camera-left={-28}
+      shadow-camera-right={28}
+      shadow-camera-top={32}
+      shadow-camera-bottom={-32}
       shadow-camera-near={1}
-      shadow-camera-far={130}
+      shadow-camera-far={120}
       shadow-bias={-0.00035}
       shadow-normalBias={0.03}
     />
@@ -120,7 +120,7 @@ export function Scene() {
         <fog attach="fog" args={['#d8deea', 52, 235]} />
 
         <hemisphereLight args={['#cfe1ff', '#e9eef5', 0.85]} />
-        <SunLight />
+        <SunLight shadows={high} />
 
         <CameraRig />
         <Sky />
